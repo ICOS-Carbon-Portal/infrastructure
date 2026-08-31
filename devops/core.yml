@@ -33,8 +33,6 @@
         vector_journald_units: []
       when: core_vector_enable | default(false)
 
-    # The meta nginx site proxies /sparql to rdfStore, so it goes together with the split
-    # meta and is restricted to the same inventory (meta_permitted_inventory).
     - name: Setup cpmeta proxy
       tags:
         - proxy
