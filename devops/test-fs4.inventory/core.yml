@@ -178,14 +178,26 @@ all:
                           }
                           log_append <upload_body {http.request.body}
                   }
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
-                          # cpmeta logs it and returns it as the X-Request-ID response header
-                          header_up X-Request-ID {http.request.uuid}
+
+                  # rdfStore rejects public queries without the trusted client address.
+                  # An exact matcher keeps its unauthenticated internal routes private.
+                  handle /sparql {
+                          reverse_proxy {{ cpmeta_rdfstore_host }}:{{ cpmeta_rdfstore_port }} {
+                                  header_up X-Forwarded-For {remote_host}
+                                  header_up X-Request-ID {http.request.uuid}
+                          }
+                  }
+
+                  handle {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
+                                  # cpmeta logs it and returns it as the X-Request-ID response header
+                                  header_up X-Request-ID {http.request.uuid}
+                          }
                   }
           }
 
           {{ cpmeta_virtuoso_domain }} {
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9095
+                  reverse_proxy {{ coreapp_httpproxy_host }}:9100
           }
 
           {{ cpauth_icos_domain }} {
