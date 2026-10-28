@@ -127,8 +127,8 @@
         # Shipped by the core_server play above.
         vector_caddy_logs: []
       when: core_vector_app_enable | default(False)
-    # rdfStore owns the RDF4J store and must be up before cpmeta, which runs a readiness
-    # query against it at startup (meta's docs/rdf-store-split.md, "Startup and readiness").
+    # rdfStore owns the RDF4J store and must be up before cpmeta, which queries it while
+    # starting up.
     # Both are skipped outside meta_permitted_inventory (group_vars/all/core.yml).
     - role: icos.cpmeta_rdfstore
       tags: cpmeta_rdfstore
