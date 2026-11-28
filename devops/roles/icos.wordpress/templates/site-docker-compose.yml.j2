@@ -43,7 +43,8 @@ services:
       - -c
       - |
         set -e
-        sed -ri -e 's!/var/www/html!/var/www/html/{{ item.document_root }}!g' /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+        # Idempotent: also runs when the same container restarts.
+        sed -ri -e 's!/var/www/html([^/]|$$)!/var/www/html/{{ item.document_root }}\1!g' /etc/apache2/sites-available/*.conf /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
         apache2-foreground
 {% endif %}
     volumes:
