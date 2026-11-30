@@ -15,6 +15,9 @@ sentry_skip_commit_check: true
 sentry_apply_automatic_config_updates: true
 sentry_skip_user_creation: true
 sentry_admin_email: admin@local.invalid
+sentry_slack_client_id: "{{ vault_sentry_slack_client_id }}"
+sentry_slack_client_secret: "{{ vault_sentry_slack_client_secret }}"
+sentry_slack_signing_secret: "{{ vault_sentry_slack_signing_secret }}"
 sentry_backup_name: sentry
 sentry_backup_remotes:
   - icos1
