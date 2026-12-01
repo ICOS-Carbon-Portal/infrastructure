@@ -1,0 +1,156 @@
+# Base system of the SITES core VM. The applications are deployed with
+# sites.inventory. The VM needs CPU type x86-64-v3 or later (MongoDB needs AVX).
+#
+#   icos play vm-fsicos4-sites                    # everything
+#   icos play vm-fsicos4-sites -t users           # admin accounts, root keys
+
+- hosts: fsicos4-sites
+  roles:
+    - role: icos.pve_guest
+      tags: guest
+
+    - role: icos.docker2
+      tags: docker
+
+    - role: icos.nebula
+      tags: nebula
+
+  tasks:
+    # Only the reverse proxy may reach the application ports. A table of its
+    # own, so that docker's rules are left alone.
+    - name: Install the application port firewall
+      tags: firewall
+      copy:
+        dest: /etc/icos-app-firewall.nft
+        content: |
+          table inet icos_apps
+          delete table inet icos_apps
+          table inet icos_apps {
+              chain input {
+                  type filter hook input priority filter; policy accept;
+                  iif "lo" accept
+                  tcp dport { {{ sites_app_ports | join(', ') }} } ip saddr != 10.10.10.1 drop
+              }
+              # Ports published by docker are forwarded, not input.
+              chain forward {
+                  type filter hook forward priority filter; policy accept;
+                  ct direction original ct original proto-dst {{ sites_rdflog_port }} iifname != "nebula" drop
+                  ct direction original ct original proto-dst {{ sites_restheart_port }} ip saddr != 10.10.10.1 drop
+              }
+          }
+      register: _fw_rules
+
+    - name: Load the application port firewall at boot
+      tags: firewall
+      copy:
+        dest: /etc/systemd/system/icos-app-firewall.service
+        content: |
+          [Unit]
+          Description=SITES application port firewall
+          Before=network-pre.target
+          Wants=network-pre.target
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/sbin/nft -f /etc/icos-app-firewall.nft
+          ExecStop=/usr/sbin/nft delete table inet icos_apps
+
+          [Install]
+          WantedBy=multi-user.target
+      register: _fw_unit
+
+    - name: Start the application port firewall
+      tags: firewall
+      systemd:
+        name: icos-app-firewall.service
+        enabled: true
+        daemon_reload: "{{ _fw_unit.changed }}"
+        state: "{{ 'restarted' if _fw_rules.changed or _fw_unit.changed else 'started' }}"
+
+    # Created before the cpdata role, so the NFS export can be given its uid.
+    - name: Create the cpdata user
+      tags: data
+      user:
+        name: cpdata
+        home: /home/cpdata
+        shell: /bin/bash
+      register: sites_cpdata_user
+
+    - name: Install the NFS client
+      tags: data
+      apt:
+        name: nfs-common
+
+
+    # Any cloud-init settings change would otherwise regenerate them.
+    - name: Keep the SSH host keys when cloud-init runs again
+      tags: guest
+      copy:
+        dest: /etc/cloud/cloud.cfg.d/99-icos-keep-hostkeys.cfg
+        content: |
+          ssh_deletekeys: false
+
+    # After icos.pve_guest has created the admin accounts.
+    - name: Check root's SSH keys
+      tags: users
+      assert:
+        that: "'root@fsicos4' in root_keys"
+
+    - name: Install root's SSH keys
+      tags: users
+      authorized_key:
+        user: root
+        key: "{{ root_keys }}"
+        exclusive: true
+
+
+# cpdata's data files: a ZFS dataset on the hypervisor, mounted over NFS.
+- hosts: fsicos4
+  vars:
+    sites: "{{ hostvars['fsicos4-sites'] }}"
+  tasks:
+    - name: Create the SITES data dataset
+      tags: data
+      community.general.zfs:
+        name: "{{ sites.sites_data_dataset }}"
+        state: present
+        extra_zfs_properties:
+          mountpoint: "{{ sites.sites_data_export }}"
+          recordsize: 1M
+          compression: lz4
+          atime: "off"
+
+    - name: Give the dataset to the VM's cpdata user
+      tags: data
+      file:
+        path: "{{ sites.sites_data_export }}"
+        owner: "{{ sites.sites_cpdata_user.uid }}"
+        group: "{{ sites.sites_cpdata_user.group }}"
+        mode: "0755"
+
+    - name: Export the dataset to the VM
+      tags: data
+      blockinfile:
+        path: /etc/exports
+        marker: "# {mark} SITES data (vm-fsicos4-sites.yml)"
+        block: |
+          {{ sites.sites_data_export }} {{ sites.vm_ip }}/32(rw,sync,no_subtree_check,root_squash)
+      register: _exports
+
+    - name: Reload the NFS exports
+      tags: data
+      command: exportfs -ra
+      when: _exports.changed
+
+
+- hosts: fsicos4-sites
+  tasks:
+    - name: Mount the SITES data
+      tags: data
+      ansible.posix.mount:
+        path: "{{ sites_data_mountpoint }}"
+        src: "10.10.10.1:{{ sites_data_export }}"
+        fstype: nfs
+        opts: nfsvers=4.2,hard,_netdev,x-systemd.automount
+        state: mounted

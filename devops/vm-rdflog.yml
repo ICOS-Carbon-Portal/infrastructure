@@ -29,3 +29,52 @@
 
     - role: icos.pgrep
       tags: pgrep
+
+
+# A second replica instance, of the SITES rdflog.
+- hosts: pgrep_sites_rdflog
+  tags: sites_replica
+  roles:
+    - role: icos.pgrep
+      pgrep_name: sites-rdflog
+      pgrep_image: postgres:15
+      pgrep_metric_port: 9188
+      pgrep_peer_host: "{{ hostvars['fsicos4-sites'].nebula_ip }}"
+      pgrep_peer_port: 2345
+      pgrep_peer_slot: "{{ inventory_hostname }}"
+
+
+# NATIVE REPLICAS
+# PostgreSQL itself in an unprivileged LXD container (icos.pgreplica).
+- hosts: pgreplica_server
+  tags: pgreplica_vm
+  tasks:
+    # Needed where the INPUT and FORWARD policies are DROP.
+    - name: Let LXD containers get addresses and reach the network
+      iptables_raw:
+        name: allow_lxdbr0
+        rules: |
+          -A INPUT -i lxdbr0 -p udp --dport 67 -j ACCEPT
+          -A INPUT -i lxdbr0 -p udp --dport 53 -j ACCEPT
+          -A INPUT -i lxdbr0 -p tcp --dport 53 -j ACCEPT
+          -A FORWARD -i lxdbr0 -j ACCEPT
+          -A FORWARD -o lxdbr0 -m conntrack --ctstate DNAT -j ACCEPT
+
+    - name: Create the replica container
+      include_role:
+        name: icos.lxd_vm
+      vars:
+        lxd_vm_name: "{{ pgreplica_vm_name }}"
+        lxd_vm_ubuntu_version: "24.04"
+        lxd_vm_config:
+          limits.cpu: "2"
+          limits.memory: 4GB
+
+- hosts: pgreplica
+  tags: pgreplica
+  roles:
+    - role: icos.lxd_guest
+      tags: guest
+
+    - role: icos.pgreplica
+      tags: pgreplica
