@@ -2,7 +2,7 @@
 - name: Create postgres db users
   become: true
   postgresql_user:
-    db: "{{ db_name }}"
+    login_db: "{{ db_name }}"
     name: "{{ item.username }}"
     password: "{{ item.password }}"
     login_user: "{{ postgis_db_user }}"

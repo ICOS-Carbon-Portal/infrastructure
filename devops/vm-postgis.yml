@@ -58,7 +58,7 @@
       block:
         - name: Create postgres cplog users
           postgresql_user:
-            db: cplog
+            login_db: cplog
             name: "{{ item.username }}"
             password: "{{ item.password }}"
           loop: "{{ postgis_cplog_users }}"
@@ -75,5 +75,5 @@
         - name: Add the pg_stat_statements extension
           community.postgresql.postgresql_ext:
             name: pg_stat_statements
-            db: cplog
+            login_db: cplog
             schema: public
