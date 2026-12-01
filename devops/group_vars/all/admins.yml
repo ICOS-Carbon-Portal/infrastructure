@@ -1,0 +1,21 @@
+# Personal admin accounts with password-less sudo (icos.users). Pick them per
+# host in host_vars:
+#
+#   user_conf:
+#     create_users:
+#       - "{{ admin_jonathan }}"
+#       - "{{ admin_robert }}"
+
+admin_jonathan:
+  name: jonathan
+  key: "{{ vault_jonathan_ssh }}"
+  shell: /bin/bash
+  groups: [sudo]
+  sudopwless: true
+
+admin_robert:
+  name: robert
+  key: "{{ vault_robert_ssh }}"
+  shell: /bin/bash
+  groups: [sudo]
+  sudopwless: true
