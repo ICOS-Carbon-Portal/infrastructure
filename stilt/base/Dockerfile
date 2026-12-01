@@ -1,5 +1,6 @@
 # The geospatial package includes HDF-5
-FROM rocker/geospatial
+# (cd 2026.12.01) Fix release version for rocker image.
+FROM rocker/geospatial:4.6.2
 
 # https://docs.docker.com/develop/develop-images/guidelines/
 ENV DEBIAN_FRONTEND=noninteractive
@@ -25,7 +26,7 @@ RUN ["/bin/bash", "-c", "ln -s /usr/lib/x86_64-linux-gnu/libnetcd{f,ff}.so /usr/
 ARG JENASVNUSER
 ARG JENASVNPASSWORD
 
-# <2024-07-15> As of today, revision 751 is the best revision.
+# update to revision 752
 ARG JENASVNREVISION=752
 
 WORKDIR /opt/STILT_svn
