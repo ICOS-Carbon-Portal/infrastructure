@@ -16,9 +16,10 @@
       tags: nebula
 
   tasks:
-    # Only the reverse proxy may reach the application ports. A table of its
-    # own, so that docker's rules are left alone.
-    - name: Install the application port firewall
+    # Default deny: only SSH, the hypervisor (Caddy, NFS) and nebula get in,
+    # so a new or moved application port is closed until allowed here. A
+    # table of its own, so that docker's rules are left alone.
+    - name: Install the firewall
       tags: firewall
       copy:
         dest: /etc/icos-app-firewall.nft
@@ -27,26 +28,37 @@
           delete table inet icos_apps
           table inet icos_apps {
               chain input {
-                  type filter hook input priority filter; policy accept;
+                  type filter hook input priority filter; policy drop;
                   iif "lo" accept
-                  tcp dport { {{ sites_app_ports | join(', ') }} } ip saddr != 10.10.10.1 drop
+                  ct state established,related accept
+                  ct state invalid drop
+                  meta l4proto { icmp, ipv6-icmp } accept
+                  tcp dport 22 accept
+                  ip saddr {{ sites_hypervisor_ip }} accept
+                  # Containers may reach the host.
+                  iifname { "docker0", "br-*" } accept
+                  udp dport {{ nebula_port }} accept
               }
-              # Ports published by docker are forwarded, not input.
+              # Ports published by docker are DNATed and forwarded, not
+              # input: open them to the hypervisor only, and rdflog to the
+              # replicas over nebula. Other forwarded traffic (containers
+              # going out, between containers) is docker's business.
               chain forward {
                   type filter hook forward priority filter; policy accept;
-                  ct direction original ct original proto-dst {{ sites_rdflog_port }} iifname != "nebula" drop
-                  ct direction original ct original proto-dst {{ sites_restheart_port }} ip saddr != 10.10.10.1 drop
+                  ct direction original ct status dnat ip saddr {{ sites_hypervisor_ip }} accept
+                  ct direction original ct status dnat iifname "nebula" ct original proto-dst {{ sites_rdflog_port }} accept
+                  ct direction original ct status dnat drop
               }
           }
       register: _fw_rules
 
-    - name: Load the application port firewall at boot
+    - name: Load the firewall at boot
       tags: firewall
       copy:
         dest: /etc/systemd/system/icos-app-firewall.service
         content: |
           [Unit]
-          Description=SITES application port firewall
+          Description=SITES VM firewall
           Before=network-pre.target
           Wants=network-pre.target
 
@@ -60,7 +72,7 @@
           WantedBy=multi-user.target
       register: _fw_unit
 
-    - name: Start the application port firewall
+    - name: Start the firewall
       tags: firewall
       systemd:
         name: icos-app-firewall.service
