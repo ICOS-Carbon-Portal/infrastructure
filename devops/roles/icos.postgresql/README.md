@@ -63,7 +63,7 @@ individual database:
     - name: Add the pg_stat_statements extension
       community.postgresql.postgresql_ext:
         name: pg_stat_statements
-        db: cplog
+        login_db: cplog
         schema: public
     
 
