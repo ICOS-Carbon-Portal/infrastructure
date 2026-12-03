@@ -3,14 +3,9 @@ all:
     fsicos4_ip: 130.235.92.135
 
     # Separate SITES core VM on fsicos4.
-    # sites_next: a test copy under *.next.fieldsites.se, see
-    # templates/application_sites_next_amendment.conf.
-    sites_next: false
-    sites_domain: "{{ 'next.fieldsites.se' if sites_next else 'fieldsites.se' }}"
-
-    cpauth_sites_domain: "auth.{{ sites_domain }}"
-    cpmeta_sites_domain: "meta.{{ sites_domain }}"
-    cpdata_sites_domain: "data.{{ sites_domain }}"
+    cpauth_sites_domain: auth.fieldsites.se
+    cpmeta_sites_domain: meta.fieldsites.se
+    cpdata_sites_domain: data.fieldsites.se
 
     cpauth_domains:
       - "{{ cpauth_sites_domain }}"
@@ -37,11 +32,7 @@ all:
 
     # DOI application
     doi_envri: SITES
-    # Always the production names, also with sites_next.
-    doi_meta_domain: meta.fieldsites.se
-    doi_auth_views_vars:
-      cpauth_sites_domain: auth.fieldsites.se
-      cpdata_sites_domain: data.fieldsites.se
+    doi_meta_domain: "{{ cpmeta_sites_domain }}"
 
   children:
     # Backup servers (bbclient_remotes); only delegated to.
@@ -76,10 +67,7 @@ all:
         # Deploy checks ask the services directly, not the public names.
         coreapp_check_local: true
 
-        sites_next_config: "{{ ['application_sites_next_amendment.conf'] if sites_next else [] }}"
-
         # Repo names of their own: the defaults are used by ICOS.
-        sites_backup_enable: "{{ not sites_next }}"
         bbclient_remotes:
           - icos1
           - fsicos2
@@ -88,32 +76,31 @@ all:
         postgis_bbclient_name: sites-postgis
         restheart_bbclient_name: sites-restheart
         cpauth_bbclient_name: sites-auth
-        restheart_backup_enable: "{{ sites_backup_enable }}"
+        restheart_backup_enable: true
 
         # cpmeta - application
         cpmeta_filestorage_target: /disk/data/metaAppStorage
-        cpmeta_backup_enable: "{{ sites_backup_enable }}"
-        cpmeta_config_files: "{{ ['application_production.conf', 'application_production_sensitive.conf', 'application_sites_amendment.conf'] + sites_next_config }}"
+        cpmeta_backup_enable: true
+        cpmeta_config_files: "{{ ['application_production.conf', 'application_production_sensitive.conf', 'application_sites_amendment.conf'] }}"
 
-        rdflog_backup_enable: "{{ sites_backup_enable }}"
+        rdflog_backup_enable: true
         rdflog_postgres_version: 15
         # Replicas: production.inventory/rdflog.yml.
         rdflog_replication_enable: true
 
         # cpdata - application
         cpdata_filestorage_target: /disk/data/dataAppStorage
-        cpdata_config_files: "{{ ['application_production.conf'] + sites_next_config }}"
-        cpdata_b2safe_dry_run: "{{ sites_next }}"
+        cpdata_config_files: ["application_production.conf"]
 
         # cpauth - application
-        cpauth_backup_enable: "{{ sites_backup_enable }}"
+        cpauth_backup_enable: true
         # The SITES cpauth jar doesn't support the ENVRI-ID client yet.
         cpauth_oauth_conf: "{{ vault_cpauth_oauth_conf | regex_replace('(?s)\\s*envriId\\s*\\{[^}]*\\}', '') }}"
-        cpauth_config_files: "{{ ['application_production.conf'] + sites_next_config }}"
+        cpauth_config_files: ["application_production.conf"]
 
         postgis_db_port: 5438
         postgis_hostname: 127.0.0.1
-        postgis_backup_enable: "{{ sites_backup_enable }}"
+        postgis_backup_enable: true
 
         cpauth_envries:
           - name: SITES
@@ -159,14 +146,7 @@ all:
                   reverse_proxy {{ coreapp_httpproxy_host }}:8079
           }
 
-          {% if sites_next %}
-          (sites_next) {
-                  header X-Robots-Tag "noindex, nofollow"
-          }
-          {% endif %}
-
           {{ cpmeta_domains | join(' ') }} {
-                  {{ 'import sites_next' if sites_next else '' }}
                   import sites_log meta
                   request_body {
                           max_size 60MB
@@ -177,7 +157,6 @@ all:
           }
 
           {{ cpdata_domains | join(' ') }} {
-                  {{ 'import sites_next' if sites_next else '' }}
                   import sites_log data
                   reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpdata_port }} {
                           import client_ip
@@ -200,7 +179,6 @@ all:
           }
 
           {{ cpauth_domains | join(' ') }} {
-                  {{ 'import sites_next' if sites_next else '' }}
                   import sites_log auth
                   # Only for the services themselves.
                   @downloads_log {
