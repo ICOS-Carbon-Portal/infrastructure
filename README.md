@@ -508,14 +508,6 @@ Otherwise, set it up from scratch:
 
 4. Reload Nginx: `sudo nginx -t && sudo systemctl reload nginx`
 
-5. Point `meta` and `data` to the local domains by adding this to their `application.conf`:
-    ```
-    metacore.envriConfigs {
-        ICOS  { dataHost = "datalocal.icos-cp.eu",    metaHost = "metalocal.icos-cp.eu" }
-        SITES { dataHost = "datalocal.fieldsites.se", metaHost = "metalocal.fieldsites.se" }
-    }
-    ```
-
 Once `meta` and `data` are running, they are available at https://metalocal.icos-cp.eu and https://datalocal.icos-cp.eu.
 
 
