@@ -96,6 +96,7 @@ all:
 
         # cpmeta - proxy
         cpmeta_nginxsite_name: cpmeta-cities-staging
+        cpmeta_log_environment: city-staging
         cpmeta_certbot_name: cpmeta-cities-staging
         cpmeta_proxy_host_header: "{{ cpmeta_cities_iri_host }}"
 

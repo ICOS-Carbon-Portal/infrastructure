@@ -21,3 +21,13 @@ cpmeta_bind_addr: "{{ coreapp_bind_addr }}"
 cpmeta_host: "{{ coreapp_httpproxy_host }}"
 cpmeta_port: 9094
 
+
+# nginx limits per client IP (requests/second and burst), and the shared limit
+# on concurrent anonymous reads of /objects, /collections and /resources.
+cpmeta_ratelimit_rate: 10
+cpmeta_ratelimit_burst: 100
+cpmeta_sparql_ratelimit_rate: 10
+cpmeta_sparql_ratelimit_burst: 50
+cpmeta_objects_conn_limit: 40
+# Value of the "environment" field in the nginx limit logs.
+cpmeta_log_environment: production
