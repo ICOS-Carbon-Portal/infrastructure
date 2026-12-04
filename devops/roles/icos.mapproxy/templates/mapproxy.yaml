@@ -1,5 +1,4 @@
 services:
-  demo:
   wms:
     # Only the native SRS; anything else would make MapProxy reproject the tiles.
     srs: ['{{ mapproxy_grids[mapproxy_wms_grid].srs }}']
