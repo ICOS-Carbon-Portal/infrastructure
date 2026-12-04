@@ -9,7 +9,7 @@
     bbclient_timer_conf: "OnCalendar=00/6:11"
     bbclient_timer_content: |
       #!/bin/bash
-      set -eu
+      set -euo pipefail
 
       while read repo; do
           export BORG_REPO="$repo"
