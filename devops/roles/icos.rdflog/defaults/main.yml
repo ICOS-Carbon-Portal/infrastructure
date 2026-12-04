@@ -8,3 +8,8 @@ rdflog_db_pass: "{{ vault_rdflog_db_pass }}"
 
 rdflog_rep_user: pgrepuser
 rdflog_rep_pass: "{{ vault_rdflog_rep_pass }}"
+
+# barebones.yml: let streaming replicas connect from these addresses. The
+# host's firewall must also limit the published port.
+rdflog_replication_enable: false
+rdflog_replication_cidr: 100.100.4.0/22

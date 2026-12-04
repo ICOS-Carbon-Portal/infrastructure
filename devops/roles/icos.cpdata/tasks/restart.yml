@@ -25,7 +25,13 @@
 
 - name: Check that the service responds
   uri:
-    url: "https://{{ cpdata_domains | first }}/buildInfo"
+    # coreapp_check_local: ask the service itself, not the public domain.
+    url: >-
+      {{ 'http://127.0.0.1:%s/buildInfo' % cpdata_port
+         if coreapp_check_local | default(false)
+         else 'https://%s/buildInfo' % (cpdata_domains | first) }}
+    headers:
+      Host: "{{ cpdata_domains | first }}"
     return_content: yes
   register: r
   failed_when: r.failed

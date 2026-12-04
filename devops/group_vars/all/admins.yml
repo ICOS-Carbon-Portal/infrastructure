@@ -19,3 +19,24 @@ admin_robert:
   shell: /bin/bash
   groups: [sudo]
   sudopwless: true
+
+admin_jonathans:
+  name: jonathans
+  key: "{{ vault_jonathans_ssh }}"
+  shell: /bin/bash
+  groups: [sudo]
+  sudopwless: true
+
+admin_valter:
+  name: valter
+  key: "{{ vault_valter_ssh }}"
+  shell: /bin/bash
+  groups: [sudo]
+  sudopwless: true
+
+admin_andrew:
+  name: andrew
+  key: "{{ vault_andrew_ssh }}"
+  shell: /bin/bash
+  groups: [sudo]
+  sudopwless: true
