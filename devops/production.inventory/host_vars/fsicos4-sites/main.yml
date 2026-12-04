@@ -1,7 +1,11 @@
 user_conf:
   create_users:
     - "{{ admin_jonathan }}"
-    - "{{ admin_robert }}"
+    - "{{ admin_jonathans }}"
+    - "{{ admin_valter }}"
+    - "{{ admin_andrew }}"
+  remove_users:
+    - name: robert
 root_keys: "{{ (vault_fsicos4_vms_root_keys.splitlines() | select('search', ' root@fsicos4$') | list
   + vault_jonathan_ssh.splitlines()) | join('\n') }}"
 

@@ -34,3 +34,9 @@
     remove: "{{ item.remove | default(omit) }}"
     state: absent
   loop: "{{ user_conf.remove_users | default([]) }}"
+
+- name: Remove sudo rule
+  file:
+    path: /etc/sudoers.d/{{ item.name }}
+    state: absent
+  loop: "{{ user_conf.remove_users | default([]) }}"
