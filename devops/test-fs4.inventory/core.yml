@@ -47,6 +47,9 @@ all:
 
     activity_log_ignore_ips: []
 
+    # rdfStore is disabled here: core.yml removes it from the host (see group_vars/all/core.yml)
+    cpmeta_rdfstore_enable: false
+
   children:
     core_host:
       hosts:
@@ -120,6 +123,7 @@ all:
         core_caddy_name: core-test-fs4
         core_caddy_conf: |
           {{ cpmeta_icos_domain }} {
+          {% if cpmeta_rdfstore_enable %}
                   # rdfStore rejects public queries without the trusted client address.
                   # An exact matcher keeps its unauthenticated internal routes private.
                   handle /sparql {
@@ -131,6 +135,9 @@ all:
                   handle {
                           reverse_proxy {{ coreapp_httpproxy_host }}:9094
                   }
+          {% else %}
+                  reverse_proxy {{ coreapp_httpproxy_host }}:9094
+          {% endif %}
           }
 
           {{ cpmeta_virtuoso_domain }} {
