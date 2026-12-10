@@ -120,6 +120,11 @@ all:
         core_caddy_name: core-test-fs4
         core_caddy_conf: |
           {{ cpmeta_icos_domain }} {
+                  @dashboard path /dashboard /dashboard/*
+                  handle @dashboard {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:9999
+                  }
+
           {% if cpmeta_rdfstore_enable %}
                   # rdfStore rejects public queries without the trusted client address.
                   # An exact matcher keeps its unauthenticated internal routes private.
@@ -128,13 +133,11 @@ all:
                                   header_up X-Forwarded-For {remote_host}
                           }
                   }
+          {% endif %}
 
                   handle {
                           reverse_proxy {{ coreapp_httpproxy_host }}:9094
                   }
-          {% else %}
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9094
-          {% endif %}
           }
 
           {{ cpauth_icos_domain }} {
