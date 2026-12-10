@@ -47,6 +47,9 @@ all:
 
     activity_log_ignore_ips: []
 
+    # rdfStore is disabled here: core.yml removes it from the host (see group_vars/all/core.yml)
+    cpmeta_rdfstore_enable: false
+
   children:
     core_host:
       hosts:
@@ -131,6 +134,7 @@ all:
                   # Same id as sent to cpmeta in X-Request-ID
                   log_append request_id {http.request.uuid}
 
+          {% if cpmeta_rdfstore_enable %}
                   # rdfStore rejects public queries without the trusted client address.
                   # An exact matcher keeps its unauthenticated internal routes private.
                   handle /sparql {
@@ -145,6 +149,12 @@ all:
                                   header_up X-Request-ID {http.request.uuid}
                           }
                   }
+          {% else %}
+                  reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
+                          # cpmeta logs it and returns it as the X-Request-ID response header
+                          header_up X-Request-ID {http.request.uuid}
+                  }
+          {% endif %}
           }
 
           {{ cpmeta_virtuoso_domain }} {

@@ -23,6 +23,16 @@ refuse to run against a non-permitted inventory; `core.yml` skips the two meta r
 meta proxy there, so the rest of core (postgis, rdflog, restheart, cpdata, cpauth, doi) can
 still be deployed as usual.
 
+rdfStore itself can be switched off per inventory with `cpmeta_rdfstore_enable: false`
+(currently the case for `test-fs4`). `core.yml` then removes it from the host - service, unit
+file, user and home including the store files - and `/sparql` is proxied to `cpmeta` again.
+`cpmeta` then gets its own embedded RDF store back (`cpmeta_rdfstorage_path`, restored from
+the `rdflog` database on first start), which needs a `meta` built from before the split:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t cpmeta_rdfstore,cpmeta_setup,cpmeta_restart,core_caddy_proxy core.yml
+```
+
 ```sh
 ansible-playbook -i test-fs4.inventory -t cpmeta_rdfstore_deploy -e cpmeta_rdfstore_jar_file=... rdfstore.yml
 ```

@@ -14,6 +14,13 @@
       tags:
         - always
 
+    - name: Check that rdfStore is enabled for this inventory
+      assert:
+        that: cpmeta_rdfstore_enable
+        fail_msg: "cpmeta_rdfstore_enable is false; run core.yml -t cpmeta_rdfstore to remove rdfStore"
+      tags:
+        - always
+
     - name: Setup java
       tags:
         - java
