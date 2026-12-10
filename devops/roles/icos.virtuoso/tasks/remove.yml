@@ -1,0 +1,17 @@
+# Removes Virtuoso from the host: stops and removes its container and deletes virtuoso_home,
+# including the database files.
+- name: Check whether Virtuoso is installed
+  stat:
+    path: "{{ virtuoso_home }}/docker-compose.yml"
+  register: _virtuoso_compose_file
+
+- name: Stop and remove Virtuoso container
+  community.docker.docker_compose_v2:
+    project_src: "{{ virtuoso_home }}"
+    state: absent
+  when: _virtuoso_compose_file.stat.exists
+
+- name: Remove Virtuoso directory
+  file:
+    path: "{{ virtuoso_home }}"
+    state: absent
