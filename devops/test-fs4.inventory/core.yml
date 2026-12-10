@@ -17,8 +17,6 @@ all:
     cpdata_sites_domain: data.fs4vm.fielsites.se
     cpdata_cities_domain: citydata.fs4vm.icos-cp.eu
 
-    cpmeta_virtuoso_domain: meta-virtuoso.fs4vm.icos-cp.eu
-
     cpauth_domains:
       - "{{ cpauth_icos_domain }}"
 
@@ -65,7 +63,6 @@ all:
           - application_production.conf
           - application_production_sensitive.conf
           - roles/icos.rdf_common/templates/application_staging_amendment.conf
-          - application_virtuoso_amendment.conf
 
         # rdfStore - application (the RDF4J store, split out of cpmeta)
         cpmeta_rdfstore_citations_eager_warmup: false
@@ -138,10 +135,6 @@ all:
           {% else %}
                   reverse_proxy {{ coreapp_httpproxy_host }}:9094
           {% endif %}
-          }
-
-          {{ cpmeta_virtuoso_domain }} {
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9100
           }
 
           {{ cpauth_icos_domain }} {

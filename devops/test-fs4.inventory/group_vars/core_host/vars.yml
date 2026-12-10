@@ -1,4 +1,5 @@
-virtuoso_enable: true
+# Virtuoso is disabled here: core.yml removes it from the host (roles/icos.virtuoso/tasks/remove.yml)
+virtuoso_enable: false
 
 postgis_admin_pass:  "{{ vault_postgis_admin_pass }}"
 postgis_writer_pass: "{{ vault_postgis_writer_pass }}"
