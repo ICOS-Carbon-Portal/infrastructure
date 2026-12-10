@@ -20,7 +20,7 @@ postgis_cities_db_name: paullog
 # Whether rdfStore is deployed at all. When false, core.yml removes it from the host (service,
 # unit file, user and home including the store files), the public /sparql is no longer
 # proxied to it, and rdfstore.yml refuses to run.
-cpmeta_rdfstore_enable: true
+cpmeta_rdfstore_enable: false
 cpmeta_rdfstore_port: 9095
 cpmeta_rdfstore_host: "{{ coreapp_httpproxy_host }}"
 
