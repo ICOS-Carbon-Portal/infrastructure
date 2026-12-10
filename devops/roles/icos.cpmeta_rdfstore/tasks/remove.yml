@@ -1,0 +1,36 @@
+# Removes rdfStore from the host: stops the service and deletes its unit file, user and home
+# (jar, application.conf and the store files under cpmeta_rdfstore_rdfstorage_path).
+- name: Check whether the rdfStore service is installed
+  stat:
+    path: /etc/systemd/system/cpmeta_rdfstore.service
+  register: _rdfstore_unit
+
+- name: Stop and disable rdfStore service
+  systemd:
+    name: cpmeta_rdfstore.service
+    state: stopped
+    enabled: no
+  when: _rdfstore_unit.stat.exists
+
+- name: Remove rdfStore systemd service
+  file:
+    path: /etc/systemd/system/cpmeta_rdfstore.service
+    state: absent
+  register: _rdfstore_unit_removed
+
+- name: Reload systemd
+  systemd:
+    daemon_reload: yes
+  when: _rdfstore_unit_removed.changed
+
+- name: Remove cpmeta_rdfstore user and its home
+  user:
+    name: "{{ cpmeta_rdfstore_user }}"
+    state: absent
+    remove: yes
+
+# Only needed when the store was placed outside the home directory (e.g. cities)
+- name: Remove rdfStorage directory
+  file:
+    path: "{{ cpmeta_rdfstore_rdfstorage_path }}"
+    state: absent

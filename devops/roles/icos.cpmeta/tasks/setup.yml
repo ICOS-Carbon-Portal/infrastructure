@@ -26,6 +26,7 @@
     owner: "{{ cpmeta_user }}"
     group: "{{ cpmeta_user }}"
     recurse: yes
+  when: not cpmeta_rdfstore_enable
 
 - name: Add systemd service
   template:

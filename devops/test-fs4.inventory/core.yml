@@ -17,8 +17,6 @@ all:
     cpdata_sites_domain: data.fs4vm.fielsites.se
     cpdata_cities_domain: citydata.fs4vm.icos-cp.eu
 
-    cpmeta_virtuoso_domain: meta-virtuoso.fs4vm.icos-cp.eu
-
     cpauth_domains:
       - "{{ cpauth_icos_domain }}"
 
@@ -47,6 +45,9 @@ all:
 
     activity_log_ignore_ips: []
 
+    # rdfStore is disabled here: core.yml removes it from the host (see group_vars/all/core.yml)
+    cpmeta_rdfstore_enable: false
+
   children:
     core_host:
       hosts:
@@ -61,8 +62,14 @@ all:
         cpmeta_config_files:
           - application_production.conf
           - application_production_sensitive.conf
-          - application_staging_amendment.conf
-          - application_virtuoso_amendment.conf
+          - roles/icos.rdf_common/templates/application_staging_amendment.conf
+
+        # rdfStore - application (the RDF4J store, split out of cpmeta)
+        cpmeta_rdfstore_citations_eager_warmup: false
+        # rdfStore restores and serves the same instance servers as cpmeta
+        cpmeta_rdfstore_config_files:
+          - application_rdfstore.conf
+          - roles/icos.rdf_common/templates/application_staging_amendment.conf
 
         # cpdata - application
         cpdata_filestorage_target: "/data/dataAppStorage"
@@ -113,11 +120,21 @@ all:
         core_caddy_name: core-test-fs4
         core_caddy_conf: |
           {{ cpmeta_icos_domain }} {
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9094
-          }
+          {% if cpmeta_rdfstore_enable %}
+                  # rdfStore rejects public queries without the trusted client address.
+                  # An exact matcher keeps its unauthenticated internal routes private.
+                  handle /sparql {
+                          reverse_proxy {{ cpmeta_rdfstore_host }}:{{ cpmeta_rdfstore_port }} {
+                                  header_up X-Forwarded-For {remote_host}
+                          }
+                  }
 
-          {{ cpmeta_virtuoso_domain }} {
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9095
+                  handle {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:9094
+                  }
+          {% else %}
+                  reverse_proxy {{ coreapp_httpproxy_host }}:9094
+          {% endif %}
           }
 
           {{ cpauth_icos_domain }} {

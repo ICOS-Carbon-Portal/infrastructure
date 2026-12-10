@@ -10,12 +10,15 @@
       {% endfor %}
   register: _config
 
+# The readonly switch exists only in a cpmeta with its own embedded RDF store
 - name: Temporarily switch cpmeta to readonly mode before restart
   uri:
     method: "POST"
     url: "http://127.0.0.1:{{ cpmeta_port }}/admin/switchToReadonlyMode"
   failed_when: no
-  when: _restart_needed
+  when:
+    - not cpmeta_rdfstore_enable
+    - _restart_needed
 
 - name: Start/restart service
   systemd:
@@ -48,4 +51,6 @@
   retries: 30
   delay: 10
   until: not r.failed
-  when: cpmeta_readonly_mode
+  when:
+    - not cpmeta_rdfstore_enable
+    - cpmeta_readonly_mode
