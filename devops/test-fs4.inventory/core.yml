@@ -133,7 +133,7 @@ all:
 
                   @dashboard path /dashboard /dashboard/*
                   handle @dashboard {
-                          reverse_proxy {{ coreapp_httpproxy_host }}:9999
+                          reverse_proxy {{ coreapp_httpproxy_host }}:9123
                   }
 
           {% if cpmeta_rdfstore_enable %}
