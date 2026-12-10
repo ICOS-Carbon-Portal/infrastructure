@@ -131,6 +131,11 @@ all:
                   # Same id as sent to cpmeta in X-Request-ID
                   log_append request_id {http.request.uuid}
 
+                  @dashboard path /dashboard /dashboard/*
+                  handle @dashboard {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:9999
+                  }
+
           {% if cpmeta_rdfstore_enable %}
                   # rdfStore rejects public queries without the trusted client address.
                   # An exact matcher keeps its unauthenticated internal routes private.
@@ -139,6 +144,7 @@ all:
                                   header_up X-Forwarded-For {remote_host}
                           }
                   }
+          {% endif %}
 
                   handle {
                           reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
@@ -146,12 +152,6 @@ all:
                                   header_up X-Request-ID {http.request.uuid}
                           }
                   }
-          {% else %}
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
-                          # cpmeta logs it and returns it as the X-Request-ID response header
-                          header_up X-Request-ID {http.request.uuid}
-                  }
-          {% endif %}
           }
 
           {{ cpauth_icos_domain }} {
