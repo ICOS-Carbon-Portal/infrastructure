@@ -16,6 +16,11 @@ postgis_cities_db_name: paullog
 # rdfStore, the RDF4J store/SPARQL service split out of cpmeta. cpmeta needs these to reach
 # it and to proxy the public /sparql to it, so they have to be readable both on core_host and
 # on core_server.
+#
+# Whether rdfStore is deployed at all. When false, core.yml removes it from the host (service,
+# unit file, user and home including the store files), the public /sparql is no longer
+# proxied to it, and rdfstore.yml refuses to run.
+cpmeta_rdfstore_enable: true
 cpmeta_rdfstore_port: 9095
 cpmeta_rdfstore_host: "{{ coreapp_httpproxy_host }}"
 
