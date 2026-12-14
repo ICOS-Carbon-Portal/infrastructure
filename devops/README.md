@@ -6,6 +6,26 @@ install software) on our different servers.
 The framework is based around Ansible for provisioning and Vagrant/VirtualBox
 for testing.
 
+## Deploying core service monitoring on test-fs4
+
+The test VM needs Docker with the Compose v2 plugin. Run the playbook from
+`devops/`.
+
+```sh
+ansible-playbook -i test-fs4.inventory -t core_monitoring core.yml
+```
+
+Grafana allows anonymous Viewer access. Prometheus runs on the VM's loopback
+interface, keeps 30 days of metrics, and stores exemplars.
+
+cpmeta is the first monitored service. Its dashboard is the Grafana home page,
+and Prometheus scrapes its `/metrics` endpoint every 15 seconds using the
+Ansible `cpmeta_port` setting. The cpmeta build on the VM must expose that endpoint.
+
+The Compose project in `/opt/core-monitoring` uses the default `monitoring`
+project name from meta's `monitoring/` directory, so an earlier deployment under
+that name keeps its Prometheus and Grafana volumes.
+
 ## Deploying Drupal websites
 
 The Drupal playbook requires a `website` parameter. It can be one website short name, a list of short names, or `all`.

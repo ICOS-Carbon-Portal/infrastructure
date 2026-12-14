@@ -2,6 +2,7 @@ all:
   vars:
     fsicos4_ip: 130.235.92.135
     vm_fsicos4_test: 10.10.10.54
+    core_monitoring_grafana_port: 9123
 
     # the domains are needed both for the host (to find the buildInfo url) and
     # for the server (to set up proxy)
@@ -54,6 +55,10 @@ all:
 
       vars:
         coreapp_bind_addr: 0.0.0.0
+        core_monitoring_enable: true
+        core_monitoring_grafana_bind_addr: "{{ vm_fsicos4_test }}"
+        core_monitoring_grafana_root_url: "https://{{ cpmeta_icos_domain }}/dashboard/"
+        core_monitoring_grafana_home_dashboard: /etc/grafana/dashboards/cpmeta.json
 
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"

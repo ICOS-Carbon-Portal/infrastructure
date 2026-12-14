@@ -1,0 +1,55 @@
+# Use the project name of the Compose stack in meta/monitoring to reuse its volumes.
+name: monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    network_mode: host
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --enable-feature=exemplar-storage
+      - --web.listen-address=127.0.0.1:9090
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    labels:
+      # Recreate the service when the contents of its bind mount change.
+      org.icos-cp.config-sha256: "{{ lookup('ansible.builtin.template', 'prometheus.yml.j2') | hash('sha256') }}"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    network_mode: host
+    environment:
+      GF_SERVER_HTTP_ADDR: "{{ core_monitoring_grafana_bind_addr }}"
+      GF_SERVER_HTTP_PORT: "{{ core_monitoring_grafana_port }}"
+      GF_SERVER_ROOT_URL: "{{ core_monitoring_grafana_root_url }}"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+{% if core_monitoring_grafana_home_dashboard is defined %}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: "{{ core_monitoring_grafana_home_dashboard }}"
+{% endif %}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    labels:
+      org.icos-cp.config-sha256: "{{ query('ansible.builtin.file',
+        'grafana/provisioning/datasources/prometheus.yml',
+        'grafana/provisioning/dashboards/dashboards.yml',
+        rstrip=false) | join('\n') | hash('sha256') }}"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:

@@ -95,6 +95,9 @@
 
     - role: icos.restheart
     - role: icos.cpmeta
+    - role: icos.core_monitoring
+      tags: core_monitoring
+      when: core_monitoring_enable | default(false)
     - role: icos.cpdata
     - role: icos.cpauth
       when: cpauth_envries is defined
