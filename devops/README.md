@@ -12,11 +12,12 @@ The test VM needs Docker with the Compose v2 plugin. Run the playbook from
 `devops/`.
 
 ```sh
-ansible-playbook -i test-fs4.inventory -t core_monitoring core.yml
+ansible-playbook -i test-fs4.inventory -t core_monitoring,core_caddy_proxy core.yml
 ```
 
-Grafana allows anonymous Viewer access. Prometheus runs on the VM's loopback
-interface, keeps 30 days of metrics, and stores exemplars.
+Grafana is available at <https://meta.fs4vm.icos-cp.eu/dashboard/> with
+anonymous Viewer access. Prometheus runs on the VM's loopback interface, keeps
+30 days of metrics, and stores exemplars.
 
 cpmeta is the first monitored service. Its dashboard is the Grafana home page,
 and Prometheus scrapes its `/metrics` endpoint every 15 seconds using the

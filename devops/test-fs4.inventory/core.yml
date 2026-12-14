@@ -128,9 +128,17 @@ all:
                   }
                   # Same id as sent to cpmeta in X-Request-ID
                   log_append request_id {http.request.uuid}
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
-                          # cpmeta logs it and returns it as the X-Request-ID response header
-                          header_up X-Request-ID {http.request.uuid}
+
+                  @dashboard path /dashboard /dashboard/*
+                  handle @dashboard {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:{{ core_monitoring_grafana_port }}
+                  }
+
+                  handle {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
+                                  # cpmeta logs it and returns it as the X-Request-ID response header
+                                  header_up X-Request-ID {http.request.uuid}
+                          }
                   }
           }
 
