@@ -113,7 +113,10 @@ all:
         core_caddy_name: core-test-fs4
         core_caddy_conf: |
           {{ cpmeta_icos_domain }} {
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9094
+                  reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
+                          # cpmeta logs it and returns it as the X-Request-ID response header
+                          header_up X-Request-ID {http.request.uuid}
+                  }
           }
 
           {{ cpmeta_virtuoso_domain }} {

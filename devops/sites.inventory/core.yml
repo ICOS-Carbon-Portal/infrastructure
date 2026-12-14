@@ -153,6 +153,8 @@ all:
                   }
                   reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpmeta_port }} {
                           import client_ip
+                          # cpmeta logs it and returns it as the X-Request-ID response header
+                          header_up X-Request-ID {http.request.uuid}
                   }
           }
 
