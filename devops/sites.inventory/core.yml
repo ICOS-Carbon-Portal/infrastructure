@@ -148,11 +148,15 @@ all:
 
           {{ cpmeta_domains | join(' ') }} {
                   import sites_log meta
+                  # Same id as sent to cpmeta in X-Request-ID
+                  log_append request_id {http.request.uuid}
                   request_body {
                           max_size 60MB
                   }
                   reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpmeta_port }} {
                           import client_ip
+                          # cpmeta logs it and returns it as the X-Request-ID response header
+                          header_up X-Request-ID {http.request.uuid}
                   }
           }
 
