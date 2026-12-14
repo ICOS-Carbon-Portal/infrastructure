@@ -148,6 +148,8 @@ all:
 
           {{ cpmeta_domains | join(' ') }} {
                   import sites_log meta
+                  # Same id as sent to cpmeta in X-Request-ID
+                  log_append request_id {http.request.uuid}
                   request_body {
                           max_size 60MB
                   }
