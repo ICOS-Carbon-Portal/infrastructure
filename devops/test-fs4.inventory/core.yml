@@ -55,6 +55,11 @@ all:
       vars:
         coreapp_bind_addr: 0.0.0.0
 
+        # vmagent - remote-writes cpmeta metrics to victoriametrics on cdb
+        core_vmagent_enable: true
+        vmagent_remote: "https://prom.icos-cp.eu/api/v1/write"
+        vmagent_auth: "{{ vault_vmagent_auth }}"
+
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"
         cpmeta_backup_enable: false

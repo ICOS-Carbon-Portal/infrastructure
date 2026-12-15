@@ -1,0 +1,20 @@
+# Let the local vmagent scrape cpmeta's /metrics endpoint and remote-write the
+# metrics to victoriametrics on cdb, where the "Core services" dashboards in
+# Grafana read them.
+- name: Add cpmeta to the local vmagent installation
+  include_role:
+    name: icos.vmagent
+    tasks_from: add_config
+  vars:
+    vmagent_config_dest: cpmeta.yaml
+    vmagent_config_content: |
+      - job_name: cpmeta
+        # The dashboards use rate() windows sized for 15 s scrapes.
+        scrape_interval: 15s
+        metrics_path: /metrics
+        static_configs:
+        - targets:
+          - 127.0.0.1:{{ cpmeta_port }}
+          labels:
+            instance: {{ inventory_hostname_short }}
+            env: {{ environmentName }}

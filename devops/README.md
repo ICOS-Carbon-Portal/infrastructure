@@ -6,6 +6,31 @@ install software) on our different servers.
 The framework is based around Ansible for provisioning and Vagrant/VirtualBox
 for testing.
 
+## Core service monitoring
+
+Core services are monitored with the victoriametrics/Grafana stack on cdb (see
+`docs/prometheus.md`). On a core host with `core_vmagent_enable: true`
+(currently test-fs4), vmagent scrapes cpmeta's `/metrics` endpoint every 15
+seconds and remote-writes the metrics to <https://prom.icos-cp.eu>. Run the
+playbook from `devops/`:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_vmagent core.yml
+```
+
+The cpmeta dashboards are provisioned from
+`roles/icos.victoriametrics/files/grafana/dashboards/core-services/` into the
+"Core services" folder of <https://graf.icos-cp.eu>, using the "Core services"
+datasource. Install them on cdb with:
+
+```sh
+ansible-playbook -i production.inventory -t prom prom-victoriametrics.yml
+```
+
+The victoriametrics Caddy only accepts remote writes from the IPs in its
+`icosip` snippet in `prom-victoriametrics.yml`. victoriametrics doesn't store
+exemplars, so the dashboards don't link latency samples to request IDs.
+
 ## Deploying Drupal websites
 
 The Drupal playbook requires a `website` parameter. It can be one website short name, a list of short names, or `all`.

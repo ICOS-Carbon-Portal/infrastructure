@@ -14,6 +14,10 @@
   tags: cpmeta_backup
   when: cpmeta_backup_enable | default(False)
 
+- import_tasks: vmagent.yml
+  tags: cpmeta_vmagent
+  when: core_vmagent_enable | default(False)
+
 - import_tasks: populate.yml
   tags:
     - cpmeta_populate
