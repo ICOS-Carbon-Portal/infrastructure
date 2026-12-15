@@ -13,6 +13,9 @@ Core services are monitored with the victoriametrics/Grafana stack on cdb (see
 (currently test-fs4), vmagent scrapes cpmeta's `/metrics` endpoint every 15
 seconds on `cpmeta_metrics_port` (loopback only, separate from the public
 `cpmeta_port`) and remote-writes the metrics to <https://prom.icos-cp.eu>.
+Each such host must also set `metrics_env` (e.g. `production`, `staging`,
+`test-fs4`). It has no default, and becomes the `env` label on every service's
+metrics from that host, which tells the deployments apart in the dashboards.
 Run the playbook from `devops/`:
 
 ```sh

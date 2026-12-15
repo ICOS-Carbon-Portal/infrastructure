@@ -60,6 +60,10 @@ all:
         vmagent_remote: "https://prom.icos-cp.eu/api/v1/write"
         vmagent_auth: "{{ vault_vmagent_auth }}"
 
+        # "env" label on all metrics scraped by vmagent on this host; selects
+        # this deployment in the Grafana dashboards
+        metrics_env: test-fs4
+
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"
         cpmeta_backup_enable: false

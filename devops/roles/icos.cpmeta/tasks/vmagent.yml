@@ -1,6 +1,13 @@
 # Let the local vmagent scrape cpmeta's /metrics endpoint and remote-write the
 # metrics to victoriametrics on cdb, where the "Core services" dashboards in
 # Grafana read them.
+- name: Check that the metrics environment label is set
+  assert:
+    that: metrics_env is defined and metrics_env | length > 0
+    fail_msg: >-
+      Set metrics_env in the inventory; it becomes the "env" label that the
+      Grafana dashboards use to tell deployments apart.
+
 - name: Add cpmeta to the local vmagent installation
   include_role:
     name: icos.vmagent
@@ -17,4 +24,4 @@
           - {{ cpmeta_metrics_bind_addr }}:{{ cpmeta_metrics_port }}
           labels:
             instance: {{ inventory_hostname_short }}
-            env: {{ environmentName }}
+            env: {{ metrics_env }}
