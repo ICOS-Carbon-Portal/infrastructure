@@ -44,6 +44,18 @@
         "includeAll": false,
         "current": {},
         "options": []
+      },
+      {
+        "name": "search",
+        "label": "Search cpmeta log",
+        "type": "textbox",
+        "description": "LogsQL filters for the cpmeta log panel, e.g. words, \"a phrase\", level:=ERROR or request_id:=\"<id>\"",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
       }
     ]
   },
@@ -441,7 +453,7 @@
       "id": 16,
       "type": "table",
       "title": "Recent queries",
-      "description": "The 50 newest GET and POST /sparql requests in the selected range, from the Caddy access log (CORS preflights not included). GET queries show the query in the URI, POST queries only the path. Click a column header to sort, e.g. by duration. Use the request ID to find the request in the cpmeta log.",
+      "description": "The 50 newest GET and POST /sparql requests in the selected range, from the Caddy access log (CORS preflights not included). GET queries show the query in the URI, POST queries only the path. Click a column header to sort, e.g. by duration. Click a request ID to open the cpmeta log of that request, or the log around it.",
       "gridPos": {
         "x": 0,
         "y": 10,
@@ -461,7 +473,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{service=\"cpmeta\"} path:=\"/sparql\" method:in(\"GET\", \"POST\") | fields _time, method, uri, status, duration_ms, request_id | sort by (_time desc)",
+          "expr": "{service=\"cpmeta\"} path:=\"/sparql\" method:in(\"GET\", \"POST\") | fields _time, method, uri, status, duration_ms, request_id | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms | sort by (_time desc)",
           "maxLines": 50
         }
       ],
@@ -666,6 +678,31 @@
             "properties": [
               {
                 "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "cpmeta log of this request",
+                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=request_id%3A%3D%22${__data.fields[\"Request ID\"]:percentencode}%22&viewPanel=panel-30"
+                  },
+                  {
+                    "title": "cpmeta log around this request",
+                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=&viewPanel=panel-30"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(from_ms|to_ms)$"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
                 "value": true
               }
             ]
@@ -1069,7 +1106,7 @@
       "id": 6,
       "type": "table",
       "title": "Recent uploads",
-      "description": "The 50 newest POST /upload requests in the selected range, from the Caddy access log. Click a column header to sort, e.g. by duration. Use the request ID to find the request in the cpmeta log.",
+      "description": "The 50 newest POST /upload requests in the selected range, from the Caddy access log. Click a column header to sort, e.g. by duration. Click a request ID to open the cpmeta log of that request, or the log around it.",
       "gridPos": {
         "x": 0,
         "y": 28,
@@ -1089,7 +1126,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{service=\"cpmeta\"} path:=\"/upload\" method:=\"POST\" | fields _time, status, duration_ms, size, request_id | sort by (_time desc)",
+          "expr": "{service=\"cpmeta\"} path:=\"/upload\" method:=\"POST\" | fields _time, status, duration_ms, size, request_id | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms | sort by (_time desc)",
           "maxLines": 50
         }
       ],
@@ -1285,6 +1322,31 @@
               {
                 "id": "custom.inspect",
                 "value": true
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "cpmeta log of this request",
+                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=request_id%3A%3D%22${__data.fields[\"Request ID\"]:percentencode}%22&viewPanel=panel-30"
+                  },
+                  {
+                    "title": "cpmeta log around this request",
+                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=&viewPanel=panel-30"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(from_ms|to_ms)$"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
               }
             ]
           }
@@ -1296,6 +1358,58 @@
         "footer": {
           "show": false
         }
+      }
+    },
+    {
+      "id": 31,
+      "type": "row",
+      "title": "Application log",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 30,
+      "type": "logs",
+      "title": "cpmeta log",
+      "description": "The journal of the cpmeta service, newest first, one entry per line (stack traces are split over several entries). Filter with the Search box above, which takes LogsQL filters, e.g. words, \"a phrase\", level:=ERROR, logger:=MetricsRouting or request_id:=\"<id>\". Only the \"request ... completed\" lines carry a request ID, so use \"cpmeta log around this request\" in the tables above to see what else happened at the time.",
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 16
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "{service=\"cpmeta-app\"} $search",
+          "maxLines": 1000
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "showLabels": false,
+        "showCommonLabels": false
       }
     }
   ],

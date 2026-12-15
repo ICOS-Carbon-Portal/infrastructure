@@ -39,9 +39,12 @@ On a core host with `core_vector_app_enable: true` (currently test-fs4),
 vector also sends the journal of the systemd units in `vector_journald_units`
 (cpmeta's log, as `service="cpmeta-app"`) line by line to VictoriaLogs, to
 `/etc/vector/core-app-<environmentName>.yaml`. Level, logger and request ID
-are taken from the logback lines when present. Search it in Grafana's Explore
-with the "Core services logs" datasource, e.g.
-`{service="cpmeta-app", env="test-fs4"} level:=ERROR`:
+are taken from the logback lines when present. The "cpmeta log" panel at the
+bottom of the cpmeta requests dashboard shows it, filtered by the "Search
+cpmeta log" box (LogsQL filters, e.g. `level:=ERROR`). Clicking a request ID in
+the recent-request tables opens that panel for the request, or for the time
+around it. Explore with the "Core services logs" datasource takes full LogsQL,
+e.g. `{service="cpmeta-app", env="test-fs4"} level:=ERROR`:
 
 ```sh
 ansible-playbook -i test-fs4.inventory -t core_vector_app core.yml
