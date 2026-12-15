@@ -29,13 +29,26 @@
   },
   "panels": [
     {
-      "id": 11,
-      "type": "stat",
+      "id": 20,
+      "type": "row",
       "title": "SPARQL",
-      "description": "GET and POST /sparql requests in the selected range, any status (CORS preflights not counted). Requests whose client left before the response was sent are not counted.",
+      "collapsed": false,
       "gridPos": {
         "x": 0,
         "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Count",
+      "description": "GET and POST /sparql requests in the selected range, any status (CORS preflights not counted). Requests whose client left before the response was sent are not counted.",
+      "gridPos": {
+        "x": 0,
+        "y": 1,
         "w": 4,
         "h": 3
       },
@@ -87,7 +100,7 @@
       "description": "Share of queries in the selected range answered with a 4xx or 5xx status. Query timeouts are answered with 400.",
       "gridPos": {
         "x": 0,
-        "y": 3,
+        "y": 4,
         "w": 4,
         "h": 3
       },
@@ -140,7 +153,7 @@
       "description": "95th percentile of SPARQL response time over the selected range, measured until the result has been fully streamed.",
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 7,
         "w": 4,
         "h": 3
       },
@@ -191,7 +204,7 @@
       "title": "SPARQL rate",
       "gridPos": {
         "x": 4,
-        "y": 0,
+        "y": 1,
         "w": 10,
         "h": 9
       },
@@ -311,7 +324,7 @@
       "title": "SPARQL latency",
       "gridPos": {
         "x": 14,
-        "y": 0,
+        "y": 1,
         "w": 10,
         "h": 9
       },
@@ -402,13 +415,26 @@
       "description": "Measured until the result has been fully streamed. Cached responses (X-Cache-Status: HIT) are included."
     },
     {
+      "id": 21,
+      "type": "row",
+      "title": "Metadata upload",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
       "id": 1,
       "type": "stat",
       "title": "Uploads",
       "description": "POST /upload requests in the selected range, any status.",
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 11,
         "w": 4,
         "h": 3
       },
@@ -460,7 +486,7 @@
       "description": "Share of uploads in the selected range answered with a 5xx status.",
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 14,
         "w": 4,
         "h": 3
       },
@@ -513,7 +539,7 @@
       "description": "95th percentile of upload response time over the selected range.",
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 17,
         "w": 4,
         "h": 3
       },
@@ -564,7 +590,7 @@
       "title": "Upload rate",
       "gridPos": {
         "x": 4,
-        "y": 9,
+        "y": 11,
         "w": 10,
         "h": 9
       },
@@ -684,7 +710,7 @@
       "title": "Upload latency",
       "gridPos": {
         "x": 14,
-        "y": 9,
+        "y": 11,
         "w": 10,
         "h": 9
       },
