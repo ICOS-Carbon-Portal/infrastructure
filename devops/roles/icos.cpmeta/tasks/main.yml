@@ -18,11 +18,6 @@
   tags: cpmeta_vmagent
   when: core_vmagent_enable | default(False)
 
-- import_tasks: monitoring_remove.yml
-  tags:
-    - cpmeta_monitoring_remove
-    - never
-
 - import_tasks: populate.yml
   tags:
     - cpmeta_populate
