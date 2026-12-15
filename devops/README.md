@@ -13,9 +13,11 @@ Core services are monitored with the victoriametrics/Grafana stack on cdb (see
 (currently test-fs4), vmagent scrapes cpmeta's `/metrics` endpoint every 15
 seconds on `cpmeta_metrics_port` (loopback only, separate from the public
 `cpmeta_port`) and remote-writes the metrics to <https://prom.icos-cp.eu>.
-Each such host must also set `metrics_env` (e.g. `production`, `staging`,
-`test-fs4`). It has no default, and becomes the `env` label on every service's
-metrics from that host, which tells the deployments apart in the dashboards.
+Each such deployment must also set `metrics_env` (e.g. `production`,
+`staging`, `test-fs4`), in `all.vars` so that both the core host and the core
+server see it. It has no default, and becomes the `env` label on every
+service's metrics and the `env` field of the logs that vector sends, which
+tells the deployments apart in the dashboards.
 Run the playbook from `devops/`:
 
 ```sh
@@ -38,7 +40,7 @@ ansible-playbook -i test-fs4.inventory -t core_vector core.yml
 On a core host with `core_vector_app_enable: true` (currently test-fs4),
 vector also sends the journal of the systemd units in `vector_journald_units`
 (cpmeta's log, as `service="cpmeta-app"`) line by line to VictoriaLogs, to
-`/etc/vector/core-app-<environmentName>.yaml`. Level, logger and request ID
+`/etc/vector/core-app-<metrics_env>.yaml`. Level, logger and request ID
 are taken from the logback lines when present. The "cpmeta log" panel at the
 bottom of the cpmeta requests dashboard shows it, filtered by the "Search
 cpmeta log" box (LogsQL filters, e.g. `level:=ERROR`). Clicking a request ID in

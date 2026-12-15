@@ -120,7 +120,7 @@
         - vector
         - core_vector_app
       vars:
-        vector_name: "core-app-{{ environmentName }}"
+        vector_name: "core-app-{{ metrics_env }}"
         # Shipped by the core_server play above.
         vector_caddy_logs: []
       when: core_vector_app_enable | default(False)

@@ -473,7 +473,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{service=\"cpmeta\"} path:=\"/sparql\" method:in(\"GET\", \"POST\") | fields _time, method, uri, status, duration_ms, request_id | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms | sort by (_time desc)",
+          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/sparql\" method:in(\"GET\", \"POST\") | fields _time, method, uri, status, duration_ms, request_id | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms | sort by (_time desc)",
           "maxLines": 50
         }
       ],
@@ -685,11 +685,11 @@
                 "value": [
                   {
                     "title": "cpmeta log of this request",
-                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=request_id%3A%3D%22${__data.fields[\"Request ID\"]:percentencode}%22&viewPanel=panel-30"
+                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=request_id%3A%3D%22${__data.fields[\"Request ID\"]:percentencode}%22&var-env=${env:percentencode}&viewPanel=panel-30"
                   },
                   {
                     "title": "cpmeta log around this request",
-                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=&viewPanel=panel-30"
+                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=&var-env=${env:percentencode}&viewPanel=panel-30"
                   }
                 ]
               }
@@ -1126,7 +1126,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{service=\"cpmeta\"} path:=\"/upload\" method:=\"POST\" | fields _time, status, duration_ms, size, request_id | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms | sort by (_time desc)",
+          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | fields _time, status, duration_ms, size, request_id | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms | sort by (_time desc)",
           "maxLines": 50
         }
       ],
@@ -1328,11 +1328,11 @@
                 "value": [
                   {
                     "title": "cpmeta log of this request",
-                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=request_id%3A%3D%22${__data.fields[\"Request ID\"]:percentencode}%22&viewPanel=panel-30"
+                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=request_id%3A%3D%22${__data.fields[\"Request ID\"]:percentencode}%22&var-env=${env:percentencode}&viewPanel=panel-30"
                   },
                   {
                     "title": "cpmeta log around this request",
-                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=&viewPanel=panel-30"
+                    "url": "/d/cpmeta/cpmeta-requests?from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-search=&var-env=${env:percentencode}&viewPanel=panel-30"
                   }
                 ]
               }
@@ -1397,7 +1397,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{service=\"cpmeta-app\"} $search",
+          "expr": "{service=\"cpmeta-app\", env=\"$env\"} $search",
           "maxLines": 1000
         }
       ],

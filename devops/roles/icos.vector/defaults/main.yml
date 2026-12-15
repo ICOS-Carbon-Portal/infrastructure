@@ -24,8 +24,9 @@ vector_caddy_logs: []
 #       service: cpmeta-app
 vector_journald_units: []
 
-# Added to every entry, used by the dashboards to tell environments apart.
-vector_env: "{{ environmentName }}"
+# Added to every entry as "env", used by the dashboards to tell environments
+# apart. The same value as the "env" label of the metrics.
+vector_env: "{{ metrics_env }}"
 
 # VictoriaLogs, behind the Caddy proxy for prom.icos-cp.eu on cdb. It only
 # accepts writes from the IPs in the icosip snippet of prom-victoriametrics.yml.

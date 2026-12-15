@@ -45,6 +45,11 @@ all:
     showCarbonBadge: "false"
     environmentName: "test-fs4"
 
+    # "env" label on the metrics (vmagent on core_host) and logs (vector on
+    # core_host and core_server) of this deployment; selects it in the Grafana
+    # dashboards
+    metrics_env: test-fs4
+
     activity_log_ignore_ips: []
 
   children:
@@ -59,10 +64,6 @@ all:
         core_vmagent_enable: true
         vmagent_remote: "https://prom.icos-cp.eu/api/v1/write"
         vmagent_auth: "{{ vault_vmagent_auth }}"
-
-        # "env" label on all metrics scraped by vmagent on this host; selects
-        # this deployment in the Grafana dashboards
-        metrics_env: test-fs4
 
         # vector - sends the cpmeta journal to VictoriaLogs on cdb
         core_vector_app_enable: true
