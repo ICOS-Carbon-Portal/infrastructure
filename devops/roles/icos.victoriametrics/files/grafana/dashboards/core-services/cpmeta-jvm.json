@@ -22,7 +22,30 @@
   },
   "schemaVersion": 41,
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "env",
+        "label": "Environment",
+        "description": "Deployment, from the metrics_env inventory variable of the scraped host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "definition": "label_values(up{job=\"cpmeta\"}, env)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(up{job=\"cpmeta\"}, env)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": []
+      }
+    ]
   },
   "annotations": {
     "list": []
@@ -35,7 +58,7 @@
       ],
       "asDropdown": false,
       "title": "cpmeta",
-      "includeVars": false,
+      "includeVars": true,
       "keepTime": true
     }
   ],
@@ -62,7 +85,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "time() - process_start_time_seconds{job=\"cpmeta\"}",
+          "expr": "time() - process_start_time_seconds{job=\"cpmeta\",env=\"$env\"}",
           "legendFormat": "",
           "instant": true
         }
@@ -113,7 +136,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "sum(jvm_memory_used_bytes{job=\"cpmeta\",area=\"heap\"}) / sum(jvm_memory_max_bytes{job=\"cpmeta\",area=\"heap\"})",
+          "expr": "sum(jvm_memory_used_bytes{job=\"cpmeta\",area=\"heap\",env=\"$env\"}) / sum(jvm_memory_max_bytes{job=\"cpmeta\",area=\"heap\",env=\"$env\"})",
           "legendFormat": "",
           "instant": true
         }
@@ -165,7 +188,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "process_open_fds{job=\"cpmeta\"}",
+          "expr": "process_open_fds{job=\"cpmeta\",env=\"$env\"}",
           "legendFormat": "",
           "instant": true
         }
@@ -217,7 +240,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "sum(jvm_memory_used_bytes{job=\"cpmeta\",area=\"heap\"})",
+          "expr": "sum(jvm_memory_used_bytes{job=\"cpmeta\",area=\"heap\",env=\"$env\"})",
           "legendFormat": "used",
           "range": true
         },
@@ -227,7 +250,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "sum(jvm_memory_committed_bytes{job=\"cpmeta\",area=\"heap\"})",
+          "expr": "sum(jvm_memory_committed_bytes{job=\"cpmeta\",area=\"heap\",env=\"$env\"})",
           "legendFormat": "committed",
           "range": true
         },
@@ -237,7 +260,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "sum(jvm_memory_max_bytes{job=\"cpmeta\",area=\"heap\"})",
+          "expr": "sum(jvm_memory_max_bytes{job=\"cpmeta\",area=\"heap\",env=\"$env\"})",
           "legendFormat": "max",
           "range": true
         }
@@ -341,7 +364,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "sum by (gc) (rate(jvm_gc_collection_seconds_sum{job=\"cpmeta\"}[$__rate_interval]))",
+          "expr": "sum by (gc) (rate(jvm_gc_collection_seconds_sum{job=\"cpmeta\",env=\"$env\"}[$__rate_interval]))",
           "legendFormat": "{{gc}}",
           "range": true
         }
@@ -399,7 +422,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "rate(process_cpu_seconds_total{job=\"cpmeta\"}[$__rate_interval])",
+          "expr": "rate(process_cpu_seconds_total{job=\"cpmeta\",env=\"$env\"}[$__rate_interval])",
           "legendFormat": "cpu",
           "range": true
         }
@@ -474,7 +497,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "jvm_threads_current{job=\"cpmeta\"}",
+          "expr": "jvm_threads_current{job=\"cpmeta\",env=\"$env\"}",
           "legendFormat": "live",
           "range": true
         },
@@ -484,7 +507,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "jvm_threads_daemon{job=\"cpmeta\"}",
+          "expr": "jvm_threads_daemon{job=\"cpmeta\",env=\"$env\"}",
           "legendFormat": "daemon",
           "range": true
         },
@@ -494,7 +517,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "jvm_threads_deadlocked{job=\"cpmeta\"}",
+          "expr": "jvm_threads_deadlocked{job=\"cpmeta\",env=\"$env\"}",
           "legendFormat": "deadlocked",
           "range": true
         }
@@ -598,7 +621,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "process_resident_memory_bytes{job=\"cpmeta\"}",
+          "expr": "process_resident_memory_bytes{job=\"cpmeta\",env=\"$env\"}",
           "legendFormat": "resident",
           "range": true
         },
@@ -608,7 +631,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "sum(jvm_memory_used_bytes{job=\"cpmeta\",area=\"heap\"})",
+          "expr": "sum(jvm_memory_used_bytes{job=\"cpmeta\",area=\"heap\",env=\"$env\"})",
           "legendFormat": "heap",
           "range": true
         },
@@ -618,7 +641,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "sum(jvm_memory_used_bytes{job=\"cpmeta\",area=\"nonheap\"})",
+          "expr": "sum(jvm_memory_used_bytes{job=\"cpmeta\",area=\"nonheap\",env=\"$env\"})",
           "legendFormat": "non-heap",
           "range": true
         },
@@ -628,7 +651,7 @@
             "type": "prometheus",
             "uid": "core-victoriametrics"
           },
-          "expr": "sum(jvm_buffer_pool_used_bytes{job=\"cpmeta\",pool=\"direct\"})",
+          "expr": "sum(jvm_buffer_pool_used_bytes{job=\"cpmeta\",pool=\"direct\",env=\"$env\"})",
           "legendFormat": "direct buffers",
           "range": true
         }

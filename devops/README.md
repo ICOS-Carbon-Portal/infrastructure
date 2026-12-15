@@ -25,7 +25,8 @@ ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_vmagent core.yml
 The cpmeta dashboards are provisioned from
 `roles/icos.victoriametrics/files/grafana/dashboards/core-services/` into the
 "Core services" folder of <https://graf.icos-cp.eu>, using the "Core services"
-datasource. Install them on cdb with:
+datasource. An "Environment" selector at the top of each dashboard picks the
+deployment by its `env` label. Install them on cdb with:
 
 ```sh
 ansible-playbook -i production.inventory -t prom prom-victoriametrics.yml
