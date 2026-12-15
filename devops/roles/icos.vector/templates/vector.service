@@ -2,7 +2,7 @@
 # Based on etc/systemd/hardened-vector.service in the vector release.
 
 [Unit]
-Description=Vector, ships access logs to VictoriaLogs
+Description=Vector, ships logs to VictoriaLogs
 Documentation=https://vector.dev
 After=network-online.target
 Wants=network-online.target
@@ -19,6 +19,8 @@ RestartSec=10
 # Read the Caddy logs (owned by caddy, mode 0600) and the configuration
 # (root, mode 0600) without running as root.
 AmbientCapabilities=CAP_DAC_READ_SEARCH
+# Read the system journal (the journald source runs journalctl).
+SupplementaryGroups=systemd-journal
 CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 
 # sandboxing

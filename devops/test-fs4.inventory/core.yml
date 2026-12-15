@@ -64,6 +64,12 @@ all:
         # this deployment in the Grafana dashboards
         metrics_env: test-fs4
 
+        # vector - sends the cpmeta journal to VictoriaLogs on cdb
+        core_vector_app_enable: true
+        vector_journald_units:
+          - unit: cpmeta
+            service: cpmeta-app
+
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"
         cpmeta_backup_enable: false

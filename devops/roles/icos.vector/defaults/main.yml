@@ -1,6 +1,7 @@
-# Vector (https://vector.dev) reads Caddy's JSON access logs and sends a few
-# fields of each request to VictoriaLogs on cdb, where the "Core services"
-# dashboards in Grafana list recent requests.
+# Vector (https://vector.dev) sends logs to VictoriaLogs on cdb, where Grafana
+# reads them: a few fields of each request from Caddy's JSON access logs (the
+# "Core services" dashboards list recent requests), and the journal of systemd
+# units such as cpmeta (searchable in Grafana's Explore).
 
 vector_config_dir: /etc/vector
 
@@ -15,7 +16,15 @@ vector_config_dir: /etc/vector
 #       service: cpmeta
 vector_caddy_logs: []
 
-# Added to every request, used by the dashboards to tell environments apart.
+# systemd units whose journal (the application's stdout/stderr) to ship, each
+# line as one entry with the given service. Give unit names without
+# ".service". Example:
+#   vector_journald_units:
+#     - unit: cpmeta
+#       service: cpmeta-app
+vector_journald_units: []
+
+# Added to every entry, used by the dashboards to tell environments apart.
 vector_env: "{{ environmentName }}"
 
 # VictoriaLogs, behind the Caddy proxy for prom.icos-cp.eu on cdb. It only

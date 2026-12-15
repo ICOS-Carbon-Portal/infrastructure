@@ -35,6 +35,18 @@ on fsicos4:
 ansible-playbook -i test-fs4.inventory -t core_vector core.yml
 ```
 
+On a core host with `core_vector_app_enable: true` (currently test-fs4),
+vector also sends the journal of the systemd units in `vector_journald_units`
+(cpmeta's log, as `service="cpmeta-app"`) line by line to VictoriaLogs, to
+`/etc/vector/core-app-<environmentName>.yaml`. Level, logger and request ID
+are taken from the logback lines when present. Search it in Grafana's Explore
+with the "Core services logs" datasource, e.g.
+`{service="cpmeta-app", env="test-fs4"} level:=ERROR`:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t core_vector_app core.yml
+```
+
 The cpmeta dashboards are provisioned from
 `roles/icos.victoriametrics/files/grafana/dashboards/core-services/` into the
 "Core services" folder of <https://graf.icos-cp.eu>, using the "Core services"

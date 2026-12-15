@@ -1,20 +1,55 @@
 # {{ ansible_managed }}
 #
-# Ship the Caddy access logs of {{ vector_name }} to VictoriaLogs. Only the
-# fields below are sent, client IPs, headers and user agents stay on this host.
+# Ship the logs of {{ vector_name }} to VictoriaLogs:
+{% if vector_caddy_logs %}
+# - Caddy access logs. Only the fields below are sent, client IPs, headers and
+#   user agents stay on this host.
+{% endif %}
+{% if vector_journald_units %}
+# - The journal (stdout/stderr) of the systemd units
+#   {{ vector_journald_units | map(attribute='unit') | join(', ') }}, line by line.
+{% endif %}
 #
 # Vector loads every file in this directory into one topology, so component
 # names are prefixed with the name of the file.
 
+{% macro vlogs_sink(input, stream_fields) %}
+  {{ input }}_victorialogs:
+    type: http
+    inputs: [{{ input }}]
+    # https://docs.victoriametrics.com/victorialogs/data-ingestion/vector/
+    uri: "{{ vector_vlogs_url }}/insert/jsonline?_stream_fields={{ stream_fields }}&_msg_field=message&_time_field=timestamp"
+    method: post
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    auth:
+      strategy: basic
+      # Vector expands $VAR in its configuration, "$$" is a literal "$".
+      user: {{ vector_vlogs_auth.username | replace('$', '$$') | to_json }}
+      password: {{ vector_vlogs_auth.password | replace('$', '$$') | to_json }}
+    healthcheck:
+      enabled: false
+{% endmacro %}
 sources:
+{% if vector_caddy_logs %}
   {{ vector_name }}_caddy:
     type: file
     include:
 {% for log in vector_caddy_logs %}
       - {{ log.path }}
 {% endfor %}
+{% endif %}
+{% if vector_journald_units %}
+  {{ vector_name }}_journald:
+    type: journald
+    # Unit names without a "." get ".service" appended.
+    include_units: {{ vector_journald_units | map(attribute='unit') | list | to_json }}
+{% endif %}
 
 transforms:
+{% if vector_caddy_logs %}
   {{ vector_name }}_access:
     type: remap
     inputs: [{{ vector_name }}_caddy]
@@ -45,22 +80,48 @@ transforms:
         "size": log.size,
         "request_id": log.request_id,
       }
+{% endif %}
+{% if vector_journald_units %}
+  {{ vector_name }}_app:
+    type: remap
+    inputs: [{{ vector_name }}_journald]
+    drop_on_error: true
+    reroute_dropped: false
+    # Only the message and a few fields are kept, the other journal fields
+    # (PIDs, command lines, boot ids, ...) stay on this host. Each line is one
+    # entry, so a stack trace becomes one entry per line.
+    source: |
+      services = {{ vector_journald_units | items2dict(key_name='unit', value_name='service') | to_json }}
+      unit = replace(string(._SYSTEMD_UNIT) ?? "", r'\.service$', "")
+      message = string(.message) ?? ""
+      event = {
+        "timestamp": .timestamp,
+        "message": message,
+        "service": string(get(services, [unit]) ?? null) ?? unit,
+        "env": {{ vector_env | to_json }},
+        "host": .host,
+        "unit": unit,
+      }
+      # Logback lines ("<date> <time> LEVEL [Logger] ..."), other lines (JVM
+      # output, stack traces) are sent without level and logger.
+      line, err = parse_regex(message, r'^\S+ \S+ (?P<level>[A-Z]+)\s+\[(?P<logger>[^\]]*)\]')
+      if err == null {
+        event.level = line.level
+        event.logger = line.logger
+      }
+      # The request id of cpmeta's "... request <id> completed ..." lines, the
+      # same as request_id in the access log.
+      req, err = parse_regex(message, r'request (?P<id>[A-Za-z0-9._-]{1,64}) completed with status')
+      if err == null {
+        event.request_id = req.id
+      }
+      . = event
+{% endif %}
 
 sinks:
-  {{ vector_name }}_victorialogs:
-    type: http
-    inputs: [{{ vector_name }}_access]
-    # https://docs.victoriametrics.com/victorialogs/data-ingestion/vector/
-    uri: "{{ vector_vlogs_url }}/insert/jsonline?_stream_fields=service,env,domain&_msg_field=message&_time_field=timestamp"
-    method: post
-    encoding:
-      codec: json
-    framing:
-      method: newline_delimited
-    auth:
-      strategy: basic
-      # Vector expands $VAR in its configuration, "$$" is a literal "$".
-      user: {{ vector_vlogs_auth.username | replace('$', '$$') | to_json }}
-      password: {{ vector_vlogs_auth.password | replace('$', '$$') | to_json }}
-    healthcheck:
-      enabled: false
+{% if vector_caddy_logs %}
+{{ vlogs_sink(vector_name ~ '_access', 'service,env,domain') }}
+{%- endif %}
+{% if vector_journald_units %}
+{{ vlogs_sink(vector_name ~ '_app', 'service,env,host') }}
+{%- endif %}
