@@ -1,0 +1,20 @@
+# One-off removal of the Prometheus/Grafana Compose stack that used to monitor
+# cpmeta on test-fs4. cpmeta metrics now go through vmagent to victoriametrics
+# and Grafana on cdb (see vmagent.yml).
+- name: Check for the old core monitoring stack
+  stat:
+    path: /opt/core-monitoring/docker-compose.yml
+  register: _core_monitoring
+
+- name: Remove the old Prometheus and Grafana containers, volumes and images
+  community.docker.docker_compose_v2:
+    project_src: /opt/core-monitoring
+    state: absent
+    remove_volumes: true
+    remove_images: all
+  when: _core_monitoring.stat.exists
+
+- name: Remove /opt/core-monitoring
+  file:
+    path: /opt/core-monitoring
+    state: absent

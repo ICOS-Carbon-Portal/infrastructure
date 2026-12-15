@@ -31,6 +31,14 @@ The victoriametrics Caddy only accepts remote writes from the IPs in its
 `icosip` snippet in `prom-victoriametrics.yml`. victoriametrics doesn't store
 exemplars, so the dashboards don't link latency samples to request IDs.
 
+test-fs4 used to run its own Prometheus and Grafana in `/opt/core-monitoring`,
+with Grafana behind `/dashboard/` on meta.fs4vm.icos-cp.eu. To remove them,
+including their volumes, and the Caddy route on fsicos4:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t cpmeta_monitoring_remove,core_caddy_proxy core.yml
+```
+
 ## Deploying Drupal websites
 
 The Drupal playbook requires a `website` parameter. It can be one website short name, a list of short names, or `all`.
