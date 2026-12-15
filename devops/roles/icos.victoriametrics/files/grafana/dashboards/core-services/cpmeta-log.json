@@ -1,0 +1,128 @@
+{
+  "uid": "cpmeta-log",
+  "title": "cpmeta log",
+  "description": "cpmeta application log (the systemd journal of the cpmeta service), shipped by vector to VictoriaLogs.",
+  "tags": [
+    "cpmeta"
+  ],
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "schemaVersion": 41,
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "Environment",
+        "description": "Deployment, from the metrics_env inventory variable of the scraped host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "definition": "label_values(up{job=\"cpmeta\"}, env)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(up{job=\"cpmeta\"}, env)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "search",
+        "label": "Search",
+        "type": "textbox",
+        "description": "LogsQL filters, e.g. words, \"a phrase\", level:=ERROR or request_id:=\"<id>\"",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "logs",
+      "title": "cpmeta log",
+      "description": "The journal of the cpmeta service, newest first, one entry per line (stack traces are split over several entries). Filter with the Search box above, which takes LogsQL filters, e.g. words, \"a phrase\", level:=ERROR, logger:=MetricsRouting or request_id:=\"<id>\". Only the \"request ... completed\" lines carry a request ID, so use \"cpmeta log around this request\" in the recent-request tables of the cpmeta requests dashboard to see what else happened at the time.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 30
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "{service=\"cpmeta-app\", env=\"$env\"} $search",
+          "maxLines": 1000
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "showLabels": false,
+        "showCommonLabels": false
+      }
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "cpmeta requests",
+      "url": "/d/cpmeta/cpmeta-requests?var-env=${env:percentencode}",
+      "icon": "dashboard",
+      "tooltip": "SPARQL and upload request metrics",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "cpmeta JVM",
+      "url": "/d/cpmeta-jvm/cpmeta-jvm?var-env=${env:percentencode}",
+      "icon": "dashboard",
+      "tooltip": "JVM and process metrics",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    }
+  ]
+}
