@@ -1,9 +1,9 @@
 - name: Check that the environment label is set
   assert:
-    that: vector_env is defined and vector_env | length > 0
+    that: metrics_env is defined and metrics_env | length > 0
     fail_msg: >-
-      Set metrics_env (or vector_env) in the inventory; it becomes the "env"
-      field that the Grafana dashboards use to tell deployments apart.
+      Set metrics_env in the inventory; it becomes the "env" field of the logs
+      that the Grafana dashboards use to tell deployments apart.
 
 - name: Check that there are logs to ship
   assert:

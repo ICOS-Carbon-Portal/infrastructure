@@ -70,7 +70,7 @@ transforms:
         "timestamp": from_unix_timestamp!(to_int(float!(log.ts) * 1000000), unit: "microseconds"),
         "message": method + " " + uri + " " + to_string(status),
         "service": string!(get!(services, [string!(.file)])),
-        "env": {{ vector_env | to_json }},
+        "env": {{ metrics_env | to_json }},
         "domain": string!(request.host),
         "method": method,
         "path": path,
@@ -98,7 +98,7 @@ transforms:
         "timestamp": .timestamp,
         "message": message,
         "service": string(get(services, [unit]) ?? null) ?? unit,
-        "env": {{ vector_env | to_json }},
+        "env": {{ metrics_env | to_json }},
         "host": .host,
         "unit": unit,
       }
