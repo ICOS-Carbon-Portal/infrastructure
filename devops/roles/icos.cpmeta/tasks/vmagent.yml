@@ -14,7 +14,7 @@
         metrics_path: /metrics
         static_configs:
         - targets:
-          - 127.0.0.1:{{ cpmeta_port }}
+          - {{ cpmeta_metrics_bind_addr }}:{{ cpmeta_metrics_port }}
           labels:
             instance: {{ inventory_hostname_short }}
             env: {{ environmentName }}

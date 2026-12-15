@@ -11,8 +11,9 @@ for testing.
 Core services are monitored with the victoriametrics/Grafana stack on cdb (see
 `docs/prometheus.md`). On a core host with `core_vmagent_enable: true`
 (currently test-fs4), vmagent scrapes cpmeta's `/metrics` endpoint every 15
-seconds and remote-writes the metrics to <https://prom.icos-cp.eu>. Run the
-playbook from `devops/`:
+seconds on `cpmeta_metrics_port` (loopback only, separate from the public
+`cpmeta_port`) and remote-writes the metrics to <https://prom.icos-cp.eu>.
+Run the playbook from `devops/`:
 
 ```sh
 ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_vmagent core.yml
