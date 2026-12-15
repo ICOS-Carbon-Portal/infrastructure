@@ -22,19 +22,34 @@ Run the playbook from `devops/`:
 ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_vmagent core.yml
 ```
 
+The "Recent queries" and "Recent uploads" tables come from the Caddy access
+log instead. On a core server with `core_vector_enable: true` (currently
+fsicos4 for test-fs4), vector (`roles/icos.vector`) reads the logs listed in
+`vector_caddy_logs` and sends the time, method, URI, status, duration, size and
+request ID of each request to VictoriaLogs on cdb, which keeps them for 14
+days. Client IPs and headers are not sent. Each inventory writes its own
+`/etc/vector/<core_caddy_name>.yaml`, as several inventories share the Caddy
+on fsicos4:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t core_vector core.yml
+```
+
 The cpmeta dashboards are provisioned from
 `roles/icos.victoriametrics/files/grafana/dashboards/core-services/` into the
 "Core services" folder of <https://graf.icos-cp.eu>, using the "Core services"
-datasource. An "Environment" selector at the top of each dashboard picks the
-deployment by its `env` label. Install them on cdb with:
+and "Core services logs" datasources. An "Environment" selector at the top of
+each dashboard picks the deployment by its `env` label. Install them,
+VictoriaLogs and the Caddy routes on cdb with:
 
 ```sh
-ansible-playbook -i production.inventory -t prom prom-victoriametrics.yml
+ansible-playbook -i production.inventory -t prom,caddy prom-victoriametrics.yml
 ```
 
-The victoriametrics Caddy only accepts remote writes from the IPs in its
-`icosip` snippet in `prom-victoriametrics.yml`. victoriametrics doesn't store
-exemplars, so the dashboards don't link latency samples to request IDs.
+The Caddy on cdb only accepts metrics (`/api/*`) and logs (`/vlogs/insert/*`)
+from the IPs in its `icosip` snippet in `prom-victoriametrics.yml`, with the
+vmagent basic auth. victoriametrics doesn't store exemplars, so the latency
+graphs don't link to request IDs, use the recent-request tables for that.
 
 ## Deploying Drupal websites
 

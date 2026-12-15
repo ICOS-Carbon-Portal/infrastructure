@@ -1,0 +1,66 @@
+# {{ ansible_managed }}
+#
+# Ship the Caddy access logs of {{ vector_name }} to VictoriaLogs. Only the
+# fields below are sent, client IPs, headers and user agents stay on this host.
+#
+# Vector loads every file in this directory into one topology, so component
+# names are prefixed with the name of the file.
+
+sources:
+  {{ vector_name }}_caddy:
+    type: file
+    include:
+{% for log in vector_caddy_logs %}
+      - {{ log.path }}
+{% endfor %}
+
+transforms:
+  {{ vector_name }}_access:
+    type: remap
+    inputs: [{{ vector_name }}_caddy]
+    # Skip lines that aren't access log entries instead of sending them.
+    drop_on_abort: true
+    drop_on_error: true
+    reroute_dropped: false
+    source: |
+      services = {{ vector_caddy_logs | items2dict(key_name='path', value_name='service') | to_json }}
+      log = object!(parse_json!(.message))
+      if log.msg != "handled request" { abort }
+      request = object!(log.request)
+      method = string!(request.method)
+      uri = string!(request.uri)
+      path = split(uri, "?", limit: 2)[0]
+      status = int!(log.status)
+      . = {
+        "timestamp": from_unix_timestamp!(to_int(float!(log.ts) * 1000000), unit: "microseconds"),
+        "message": method + " " + uri + " " + to_string(status),
+        "service": string!(get!(services, [string!(.file)])),
+        "env": {{ vector_env | to_json }},
+        "domain": string!(request.host),
+        "method": method,
+        "path": path,
+        "uri": uri,
+        "status": status,
+        "duration_ms": round(float!(log.duration) * 1000, precision: 1),
+        "size": log.size,
+        "request_id": log.request_id,
+      }
+
+sinks:
+  {{ vector_name }}_victorialogs:
+    type: http
+    inputs: [{{ vector_name }}_access]
+    # https://docs.victoriametrics.com/victorialogs/data-ingestion/vector/
+    uri: "{{ vector_vlogs_url }}/insert/jsonline?_stream_fields=service,env,domain&_msg_field=message&_time_field=timestamp"
+    method: post
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    auth:
+      strategy: basic
+      # Vector expands $VAR in its configuration, "$$" is a literal "$".
+      user: {{ vector_vlogs_auth.username | replace('$', '$$') | to_json }}
+      password: {{ vector_vlogs_auth.password | replace('$', '$$') | to_json }}
+    healthcheck:
+      enabled: false

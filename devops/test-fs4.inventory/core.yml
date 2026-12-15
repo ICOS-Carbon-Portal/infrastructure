@@ -119,6 +119,12 @@ all:
         coreapp_httpproxy_host: staging-test
         coreapp_host_ip: "{{ fsicos4_ip }}"
 
+        # vector - sends the meta access log to VictoriaLogs on cdb
+        core_vector_enable: true
+        vector_caddy_logs:
+          - path: /var/log/caddy/test-meta.log
+            service: cpmeta
+
         core_caddy_name: core-test-fs4
         core_caddy_conf: |
           {{ cpmeta_icos_domain }} {

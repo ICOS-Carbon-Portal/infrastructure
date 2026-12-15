@@ -12,6 +12,7 @@
 # the dashboard files by itself, changes to the provisioning files restart it
 # through a label in docker-compose.yml.
 - name: Install core services dashboards and their dashboard provider
+  tags: grafana_dashboards
   copy:
     src: grafana
     dest: "{{ vm_home }}/"
@@ -23,6 +24,9 @@
     src: core-datasource.yml
     dest: "{{ vm_home }}/grafana/provisioning/datasources/core-services.yml"
     mode: "0644"
+
+- import_tasks: grafana_logs_datasource.yml
+  tags: grafana_datasource
 
 # https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/#migrate-to-v51-or-later
 - name: Change owner of grafana directories
@@ -63,6 +67,8 @@
   loop:
     - name: victoriametrics
       port: "{{ vm_vm_port }}"
+    - name: victorialogs
+      port: "{{ vm_vlogs_port }}"
     - name: grafana
       port: "{{ vm_graf_port }}"
       

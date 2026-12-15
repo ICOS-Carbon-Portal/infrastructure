@@ -17,6 +17,18 @@
         caddy_conf: "{{ core_caddy_conf }}"
       when: core_proxy | default('nginx') == 'caddy'
 
+    # Access logs are sent to VictoriaLogs on cdb for the "Core services"
+    # dashboards in Grafana.
+    - name: Ship core access logs with vector
+      tags:
+        - vector
+        - core_vector
+      import_role:
+        name: icos.vector
+      vars:
+        vector_name: "{{ core_caddy_name }}"
+      when: core_vector_enable | default(false)
+
     - name: Setup cpmeta proxy
       tags:
         - proxy
