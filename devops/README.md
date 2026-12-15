@@ -19,8 +19,8 @@ Grafana is available at <https://meta.fs4vm.icos-cp.eu/dashboard/> with
 anonymous Viewer access. Prometheus runs on the VM's loopback interface, keeps
 30 days of metrics, and stores exemplars.
 
-cpmeta is the first monitored service. Its dashboard is the Grafana home page,
-and Prometheus scrapes its `/metrics` endpoint every 15 seconds using the
+cpmeta is the first monitored service. Its requests dashboard is the Grafana
+home page, with a separate dashboard for JVM and process metrics, and Prometheus scrapes its `/metrics` endpoint every 15 seconds using the
 Ansible `cpmeta_port` setting. The cpmeta build on the VM must expose that endpoint.
 
 The Compose project in `/opt/core-monitoring` uses the default `monitoring`

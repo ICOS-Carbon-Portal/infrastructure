@@ -32,7 +32,7 @@
       "id": 11,
       "type": "stat",
       "title": "SPARQL",
-      "description": "GET and POST /sparql requests in the selected range, any status (CORS preflights not counted).",
+      "description": "GET and POST /sparql requests in the selected range, any status (CORS preflights not counted). Requests whose client left before the response was sent are not counted.",
       "gridPos": {
         "x": 0,
         "y": 0,
@@ -50,7 +50,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "round(sum(increase(cpmeta_sparql_requests_total[$__range]))) or vector(0)",
+          "expr": "round(sum(increase(cpmeta_sparql_request_duration_seconds_count[$__range]))) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -102,7 +102,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(increase(cpmeta_sparql_requests_total{status=~\"[45]..\"}[$__range])) or vector(0)) / sum(increase(cpmeta_sparql_requests_total[$__range])) > -1",
+          "expr": "(sum(increase(cpmeta_sparql_request_duration_seconds_count{status=~\"[45]..\"}[$__range])) or vector(0)) / sum(increase(cpmeta_sparql_request_duration_seconds_count[$__range])) > -1",
           "instant": true,
           "range": false
         }
@@ -206,7 +206,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "60 * sum by (class) (label_replace(rate(cpmeta_sparql_requests_total[$__rate_interval]), \"class\", \"${1}xx\", \"status\", \"(.).*\"))",
+          "expr": "60 * sum by (class) (label_replace(rate(cpmeta_sparql_request_duration_seconds_count[$__rate_interval]), \"class\", \"${1}xx\", \"status\", \"(.).*\"))",
           "legendFormat": "{{class}}",
           "range": true
         }
@@ -441,14 +441,16 @@
             "indexByName": {
               "exemplar": 0,
               "Value": 0,
-              "request_id": 1,
-              "Time": 2
+              "status": 1,
+              "request_id": 2,
+              "Time": 3
             },
             "renameByName": {
               "exemplar": "Latency",
               "Value": "Latency",
               "request_id": "Request ID",
-              "Time": "Finished"
+              "Time": "Finished",
+              "status": "Status"
             }
           }
         },
@@ -525,6 +527,18 @@
                 "value": true
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
           }
         ]
       },
@@ -558,7 +572,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "round(sum(increase(cpmeta_metadata_upload_requests_total[$__range]))) or vector(0)",
+          "expr": "round(sum(increase(cpmeta_metadata_upload_request_duration_seconds_count[$__range]))) or vector(0)",
           "instant": true,
           "range": false
         }
@@ -610,7 +624,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(increase(cpmeta_metadata_upload_requests_total{status=~\"5..\"}[$__range])) or vector(0)) / sum(increase(cpmeta_metadata_upload_requests_total[$__range])) > -1",
+          "expr": "(sum(increase(cpmeta_metadata_upload_request_duration_seconds_count{status=~\"5..\"}[$__range])) or vector(0)) / sum(increase(cpmeta_metadata_upload_request_duration_seconds_count[$__range])) > -1",
           "instant": true,
           "range": false
         }
@@ -714,7 +728,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "60 * sum by (class) (label_replace(rate(cpmeta_metadata_upload_requests_total[$__rate_interval]), \"class\", \"${1}xx\", \"status\", \"(.).*\"))",
+          "expr": "60 * sum by (class) (label_replace(rate(cpmeta_metadata_upload_request_duration_seconds_count[$__rate_interval]), \"class\", \"${1}xx\", \"status\", \"(.).*\"))",
           "legendFormat": "{{class}}",
           "range": true
         }
@@ -948,14 +962,16 @@
             "indexByName": {
               "exemplar": 0,
               "Value": 0,
-              "request_id": 1,
-              "Time": 2
+              "status": 1,
+              "request_id": 2,
+              "Time": 3
             },
             "renameByName": {
               "exemplar": "Latency",
               "Value": "Latency",
               "request_id": "Request ID",
-              "Time": "Finished"
+              "Time": "Finished",
+              "status": "Status"
             }
           }
         },
@@ -1032,6 +1048,18 @@
                 "value": true
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
           }
         ]
       },
@@ -1042,6 +1070,18 @@
           "show": false
         }
       }
+    }
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "cpmeta"
+      ],
+      "asDropdown": false,
+      "title": "cpmeta",
+      "includeVars": false,
+      "keepTime": true
     }
   ]
 }
