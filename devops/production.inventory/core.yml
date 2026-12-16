@@ -48,10 +48,11 @@ all:
       vars:
         coreapp_bind_addr: 127.0.0.1
 
-        # JMX exporter in cpmeta, scraped by the vmagent that
+        # JMX exporter in cpmeta and cpdata, scraped by the vmagent that
         # prom-vmagent.yml installs on fsicos2 (so core_vmagent_enable stays
         # off here), for the "JVM" dashboard
         cpmeta_jmx_exporter_enable: true
+        cpdata_jmx_exporter_enable: true
 
         # cpmeta - application
         cpmeta_filestorage_target: /disk/data/metaAppStorage

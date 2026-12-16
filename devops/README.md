@@ -21,6 +21,15 @@ Production's fsicos2 already gets vmagent from `prom-vmagent.yml`, so it leaves
 `core_vmagent_enable` off and sets `cpmeta_jmx_exporter_enable: true`
 instead; the `cpmeta_vmagent` tag then only adds the scrape config.
 
+cpdata works the same way with the `cpdata_*` equivalents
+(`cpdata_jmx_exporter_enable`, port `cpdata_jmx_exporter_port` (9098), job
+`cpdata-jvm`, label `service="cpdata-app"`, tags `cpdata_setup`,
+`cpdata_restart` and `cpdata_vmagent`). Both use `roles/icos.jmx_exporter`,
+which installs one agent jar in `/opt/jmx_exporter` with a config per
+service, and adds a service's scrape job to vmagent. To add another Java
+service, import it in the service's role the way `icos.cpdata` does (setup,
+systemd unit and vmagent tasks), with its own port.
+
 vmagent remote-writes the metrics to <https://prom.icos-cp.eu>.
 Each such deployment must also set `metrics_env` (e.g. `production`,
 `staging`, `test-fs4`), in `all.vars` so that both the core host and the core
@@ -48,6 +57,14 @@ agent is loaded at the next cpmeta restart, which `cpmeta_restart` does
 
 ```sh
 ansible-playbook -i production.inventory -t cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
+```
+
+For cpdata, check port 9098 the same way. `cpdata_restart` restarts cpdata
+directly (no readonly mode), so cpdata is briefly unavailable:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
+ansible-playbook -i production.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 
 ## Deploying Drupal websites

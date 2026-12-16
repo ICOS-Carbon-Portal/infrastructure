@@ -15,3 +15,20 @@
   copy:
     src: etc-facade
     dest: /etc/logrotate.d/etc-facade
+
+- name: Install the JMX exporter Java agent
+  when: cpdata_jmx_exporter_enable | bool
+  import_role:
+    name: icos.jmx_exporter
+  vars:
+    jmx_exporter_name: cpdata
+    jmx_exporter_port: "{{ cpdata_jmx_exporter_port }}"
+
+# Also done by cpdata_deploy; done here too so that enabling the JMX agent
+# doesn't need a jar deploy. It's loaded at the next restart (cpdata_restart).
+- import_tasks: service.yml
+
+- name: Reload systemd units
+  systemd:
+    daemon_reload: yes
+  when: _service.changed
