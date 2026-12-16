@@ -105,6 +105,18 @@ transforms:
       path = string!(split(uri, "?", limit: 2)[0])
       status = int!(r.status)
       service = string!(get!(services, [file]))
+      # vector_endpoint_groups, first matching rule.
+      endpoint_group = null
+{% for svc, rules in vector_endpoint_groups.items() if rules and svc in (vector_caddy_logs | map(attribute='service') | list) %}
+      if service == {{ svc | to_json }} {
+        endpoint_group = "other"
+{% for rule in rules %}
+        {{ 'if' if loop.first else '} else if' }} match(path, r'{{ rule.path }}'){% if rule.methods is defined %} && includes({{ rule.methods | to_json }}, method){% endif %} {
+          endpoint_group = {{ rule.group | to_json }}
+{% endfor %}
+        }
+      }
+{% endfor %}
       . = {
         "timestamp": from_unix_timestamp!(to_int(r.ts * 1000000), unit: "microseconds"),
         "message": method + " " + uri + " " + to_string(status),
@@ -121,6 +133,9 @@ transforms:
       }
       if is_integer(r.request_size) {
         .request_size = r.request_size
+      }
+      if endpoint_group != null {
+        .endpoint_group = endpoint_group
       }
 {% endif %}
 {% if vector_journald_units %}

@@ -10,6 +10,16 @@
     that: vector_caddy_logs | length > 0 or vector_journald_units | length > 0
     fail_msg: Set vector_caddy_logs and/or vector_journald_units for {{ vector_name }}
 
+# They become VRL raw string literals (r'...').
+- name: Check that the endpoint group regexes have no single quotes
+  assert:
+    that: "\"'\" not in item.path"
+    fail_msg: "Remove the single quote from the regex of endpoint group {{ item.group }}"
+    quiet: true
+  loop: "{{ vector_endpoint_groups.values() | flatten }}"
+  loop_control:
+    label: "{{ item.group }}"
+
 - name: Check whether vector is installed
   stat:
     path: /usr/local/bin/vector

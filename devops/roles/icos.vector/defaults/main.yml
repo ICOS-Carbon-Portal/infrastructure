@@ -21,6 +21,73 @@ vector_config_dir: /etc/vector
 #       format: nginx
 vector_caddy_logs: []
 
+# Rules that put the access log requests of a service into an endpoint_group
+# field, for dashboards that show counts and durations per kind of endpoint.
+# The first rule matching the path (regex on the path without the query
+# string) and method (any if methods is absent) wins, unmatched requests get
+# "other". Services without rules get no endpoint_group. Regexes must not
+# contain single quotes.
+#
+# cpdata's groups follow the routes in the data repo's Main.scala. Uploads and
+# downloads share /objects, so the upload methods are matched first. API
+# routes come before the web apps whose prefixes they share (/netcdf/,
+# /stats/api/, /portal/tabular). Requests that nginx answers itself in
+# production (/static/stilt/) are "other".
+vector_endpoint_groups:
+  cpdata:
+    - group: ingestion
+      methods: [PUT, OPTIONS]
+      path: '^/objects(/[^/]*)?/?$'
+    - group: ingestion
+      methods: [POST]
+      path: '^/objects/[^/]+/?$'
+    - group: ingestion
+      path: '^/(tryingest|upload/etc(/.*)?)$'
+    - group: downloads
+      path: '^/(objects|collections)(/.*)?$'
+    - group: tabular
+      path: '^/(csv(/.*)?|cpb(/.*)?|portal/tabular)$'
+    - group: previews
+      path: '^/(netcdf/(listNetCdfFiles|listDates|listVariables|getSlice|getCrossSection)|zip/.*)$'
+    - group: download_stats
+      path: '^/(stats/api(/.*)?|logExternalDownload)$'
+    - group: session
+      path: '^/(whoami|logout|licence|licence_accept)$'
+    - group: operations
+      path: '^/(buildInfo|integrityControl(/.*)?)$'
+    - group: web_apps
+      path: '^/((netcdf|portal|dygraph-light|stats|etcfacade|map-graph|dashboard|lastDownloads|imagezipview)(/.*)?|robots\.txt)?$'
+  # cpmeta's groups follow the routes in the meta repo's src/main/scala/routes
+  # (MainRoute.scala). upload is metadata registration, upload completion and
+  # metaflow table uploads (POST) with the GET helpers the upload clients use.
+  # landing_pages are the object and collection pages (HTML, or JSON etc. by
+  # content negotiation), metadata their files by extension (.json, .ttl,
+  # .iso.xml, ...), /dtodownload and the other linked data. The labeling and
+  # metadata entry (/edit/) APIs come before the web apps that share their
+  # prefixes. curation is DOI drafts and the metadata entry API, operations
+  # includes /admin/.
+  cpmeta:
+    - group: sparql
+      path: '^/sparql/?$'
+    - group: upload
+      path: '^/upload(/.*)?$'
+    - group: landing_pages
+      path: '^/(objects|collections)/[^/]+/?$'
+    - group: metadata
+      path: '^/((objects|collections)/[^/]+/.+|(resources|ontologies|files)(/.*)?|dtodownload)$'
+    - group: labeling
+      path: '^/labeling/(save|updatestatus|saveuserinfo|fileupload|filedeletion|testemailing|userinfo|filepack/.*|labelingHistory(\.csv)?)$'
+    - group: curation
+      path: '^/(dois/.*|edit/.+/(getExposedClasses|listIndividuals|getIndividualsSparql|getIndividual|checkIfUriIsFree|getRangeValues|applyupdates|performreplacement|createIndividual|deleteIndividual))$'
+    - group: sitemaps
+      path: '^/(([a-zA-Z]{2}-)?data-|collections-|documents-)?sitemap\.xml$'
+    - group: session
+      path: '^/(whoami|logout)$'
+    - group: operations
+      path: '^/(buildInfo|admin(/.*)?)$'
+    - group: web_apps
+      path: '^/((uploadgui|uploadguidev|edit|labeling|sparqlclient|station)(/.*)?|robots\.txt)$'
+
 # systemd units whose journal (the application's stdout/stderr) to ship, with
 # the given service. Logback lines and their continuations are grouped within
 # each journal stream and service invocation. Give unit names without
