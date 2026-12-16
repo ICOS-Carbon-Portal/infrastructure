@@ -13,6 +13,7 @@ services:
     command:
       - "-promscrape.config=/etc/prometheus/prometheus.yml"
       - "-storageDataPath=/storage"
+      - "-retentionPeriod={{ vm_vm_retention }}"
       - "-httpListenAddr=:{{ vm_vm_port }}"
       - "-selfScrapeInterval=10s"
     networks:
