@@ -13,3 +13,12 @@ datasources:
     jsonData:
       # The scrape interval of the core service jobs.
       timeInterval: 15s
+
+  # Access logs of the core services, shipped by vector (roles/icos.vector).
+  - name: Core services logs
+    uid: core-victorialogs
+    type: victoriametrics-logs-datasource
+    access: proxy
+    url: http://victorialogs:9428
+    isDefault: false
+    editable: false

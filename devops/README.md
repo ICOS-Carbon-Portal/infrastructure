@@ -29,6 +29,17 @@ ansible-playbook -i <inventory> -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vm
 ansible-playbook -i <inventory> -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 
+Install VictoriaLogs, the "Core services" and "Core services logs" Grafana
+datasources and the Caddy routes on cdb with:
+
+```sh
+ansible-playbook -i production.inventory -t prom,caddy prom-victoriametrics.yml
+```
+
+The Caddy on cdb only accepts metrics (`/api/*`) and logs (`/vlogs/insert/*`)
+from the IPs in its `icosip` snippet in `prom-victoriametrics.yml`, with the
+vmagent basic auth.
+
 ## Deploying Drupal websites
 
 The Drupal playbook requires a `website` parameter. It can be one website short name, a list of short names, or `all`.
