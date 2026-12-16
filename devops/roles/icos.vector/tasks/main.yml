@@ -1,0 +1,65 @@
+- name: Check that the environment label is set
+  assert:
+    that: metrics_env is defined and metrics_env | length > 0
+    fail_msg: >-
+      Set metrics_env in the inventory; it becomes the "env" field of the logs
+      that the Grafana dashboards use to tell deployments apart.
+
+- name: Check that there are logs to ship
+  assert:
+    that: vector_caddy_logs | length > 0
+    fail_msg: Set vector_caddy_logs for {{ vector_name }}
+
+- name: Check whether vector is installed
+  stat:
+    path: /usr/local/bin/vector
+  register: _vector
+
+- name: Install/upgrade vector
+  include_role:
+    name: icos.github_download_bin
+  vars:
+    dbin_user: vectordotdev
+    dbin_repo: vector
+    # https://github.com/vectordotdev/vector/releases/download/v0.64.0/vector-0.64.0-x86_64-unknown-linux-gnu.tar.gz
+    dbin_url: "{{ dbin__down }}/v{{ dbin__vers }}/vector-{{ dbin__vers }}-x86_64-unknown-linux-gnu.tar.gz"
+    dbin_download_dest: "{{ dbin_download_base }}/vector-{{ dbin__vers }}"
+    dbin_src: vector-x86_64-unknown-linux-gnu/bin/vector
+  when: not _vector.stat.exists or vector_upgrade
+
+- name: Restart vector when its binary changed
+  debug:
+    msg: "vector was installed or upgraded"
+  when: dbin_symlink is defined and dbin_symlink is changed
+  changed_when: true
+  notify: restart vector
+
+- name: Create the vector configuration directory
+  file:
+    path: "{{ vector_config_dir }}"
+    state: directory
+    mode: "0755"
+
+# The configuration holds the VictoriaLogs password, vector reads it through
+# CAP_DAC_READ_SEARCH (see vector.service).
+- name: Install the vector configuration for {{ vector_name }}
+  template:
+    src: vector.yaml
+    dest: "{{ vector_config_dir }}/{{ vector_name }}.yaml"
+    mode: "0600"
+    validate: /usr/local/bin/vector validate --no-environment %s
+  notify: restart vector
+
+- name: Install the vector service file
+  template:
+    src: vector.service
+    dest: /etc/systemd/system/vector.service
+    mode: "0644"
+  notify: restart vector
+
+- name: Start vector
+  systemd:
+    name: vector
+    state: started
+    enabled: true
+    daemon_reload: true

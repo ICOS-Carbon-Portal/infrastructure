@@ -29,6 +29,24 @@ ansible-playbook -i <inventory> -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vm
 ansible-playbook -i <inventory> -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 
+On a core server with `core_vector_enable: true` (fsicos4 for test-fs4, fsicos2 for
+production), vector (`roles/icos.vector`) reads the logs listed in
+`vector_caddy_logs` and sends the time, method, URI, status, duration, size
+and request ID of each request to VictoriaLogs on cdb, which keeps them for 14
+days. Client IPs and headers are not sent. These are Caddy's JSON access logs,
+or with `format: nginx` the JSON log that the cpmeta and cpdata nginx sites
+write when `cpmeta_nginx_vector_log`/`cpdata_nginx_vector_log` is true
+(production). Each inventory writes its own
+`/etc/vector/<core_caddy_name>.yaml` (`core-proxy-<metrics_env>.yaml` without
+Caddy), as several inventories share the Caddy on fsicos4:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t core_vector core.yml
+# production: add the nginx logs first, then ship them
+ansible-playbook -i production.inventory -t cpmeta_proxy,cpdata_proxy core.yml
+ansible-playbook -i production.inventory -t core_vector core.yml
+```
+
 Install VictoriaLogs, the "Core services" and "Core services logs" Grafana
 datasources and the Caddy routes on cdb with:
 
