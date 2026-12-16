@@ -6,6 +6,50 @@ install software) on our different servers.
 The framework is based around Ansible for provisioning and Vagrant/VirtualBox
 for testing.
 
+## Core service monitoring
+
+Core services are monitored with the victoriametrics/Grafana stack on cdb (see
+`docs/prometheus.md`). On a core host with `cpmeta_jmx_exporter_enable: true`
+(test-fs4 and production), vmagent scrapes the
+[JMX exporter](https://github.com/prometheus/jmx_exporter) Java agent every 15
+seconds, on loopback only. The agent is loaded into cpmeta via `-javaagent` in
+its systemd unit and serves JVM and process metrics (job `cpmeta-jvm`, label
+`service="cpmeta-app"`) on `cpmeta_jmx_exporter_port`, for the "JVM" dashboard. cpmeta's own
+`/metrics` endpoint is not used. The JMX agent defaults to on where
+`core_vmagent_enable: true` makes `core.yml` install vmagent (test-fs4).
+Production's fsicos2 already gets vmagent from `prom-vmagent.yml`, so it leaves
+`core_vmagent_enable` off and sets `cpmeta_jmx_exporter_enable: true`
+instead; the `cpmeta_vmagent` tag then only adds the scrape config.
+
+vmagent remote-writes the metrics to <https://prom.icos-cp.eu>.
+Each such deployment must also set `metrics_env` (e.g. `production`,
+`staging`, `test-fs4`), in `all.vars` so that both the core host and the core
+server see it. It has no default, and becomes the `env` label on every
+service's metrics and the `env` field of the logs that vector sends, which
+tells the deployments apart in the dashboards.
+Run the playbook from `devops/`:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_vmagent core.yml
+```
+
+Adding or changing the JMX agent changes cpmeta's systemd unit, so it also
+needs the setup and restart tags:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
+```
+
+In production (no `vmagent` tag, see above), check first that nothing listens
+on `cpmeta_jmx_exporter_port` (9097) on fsicos2: if the agent can't bind it,
+cpmeta doesn't start. `cpmeta_setup` alone only installs the new unit, the
+agent is loaded at the next cpmeta restart, which `cpmeta_restart` does
+(through readonly mode):
+
+```sh
+ansible-playbook -i production.inventory -t cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
+```
+
 ## Deploying Drupal websites
 
 The Drupal playbook requires a `website` parameter. It can be one website short name, a list of short names, or `all`.
