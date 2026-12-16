@@ -90,6 +90,27 @@ ansible-playbook -i production.inventory -t cpmeta_proxy,cpdata_proxy core.yml
 ansible-playbook -i production.inventory -t core_vector core.yml
 ```
 
+On a core host with `core_vector_app_enable: true` (test-fs4 and production),
+vector also sends the journal of the systemd units in `vector_journald_units`
+(cpmeta's and cpdata's logs, as `service="cpmeta-app"` and
+`service="cpdata-app"`) to VictoriaLogs, to
+`/etc/vector/core-app-<metrics_env>.yaml`. Level, logger and request ID
+are taken from the logback lines when present. Within a journal stream and
+service invocation, unprefixed lines following a logback header are appended
+to its entry, including stack traces. Records without a stream ID are sent
+individually. The "Logs" dashboard (pick the service at the top)
+shows them, filtered by the "Search" box (LogsQL filters, e.g. `level:=ERROR`).
+Clicking a time in the recent-request tables of the cpmeta SPARQL and
+metadata upload dashboards opens cpmeta's log from 30 s before the request to
+30 s after it (cpmeta doesn't log request IDs). Explore with
+the "Core services logs" datasource takes full LogsQL,
+e.g. `{service="cpmeta-app", env="test-fs4"} level:=ERROR`:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t core_vector_app core.yml
+ansible-playbook -i production.inventory -t core_vector_app core.yml
+```
+
 The cpmeta and cpdata dashboards are provisioned from
 `roles/icos.victoriametrics/files/grafana/dashboards/core-services/` into the
 "Core services" folder of <https://graf.icos-cp.eu>, using the "Core services"
