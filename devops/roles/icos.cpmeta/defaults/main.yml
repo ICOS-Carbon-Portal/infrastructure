@@ -40,3 +40,8 @@ cpmeta_sparql_ratelimit_burst: 50
 cpmeta_objects_conn_limit: 40
 # Value of the "environment" field in the nginx limit logs.
 cpmeta_log_environment: production
+# JSON access log for vector to ship to VictoriaLogs (set "format: nginx" on
+# its entry in vector_caddy_logs). Only needed where the proxy is nginx; Caddy
+# deployments ship Caddy's own access log.
+cpmeta_nginx_vector_log: false
+cpmeta_nginx_vector_log_path: "/var/log/nginx/{{ cpmeta_nginxsite_name }}.vector.log"

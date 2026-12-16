@@ -1,0 +1,115 @@
+# {{ ansible_managed }}
+#
+# Ship the logs of {{ vector_name }} to VictoriaLogs:
+{% if vector_caddy_logs %}
+# - Caddy access logs. Only the fields below are sent, client IPs, headers and
+#   user agents stay on this host.
+{% endif %}
+#
+# Vector loads every file in this directory into one topology, so component
+# names are prefixed with the name of the file.
+
+{% macro vlogs_sink(input, stream_fields) %}
+  {{ input }}_victorialogs:
+    type: http
+    inputs: [{{ input }}]
+    # https://docs.victoriametrics.com/victorialogs/data-ingestion/vector/
+    uri: "{{ vector_vlogs_url }}/insert/jsonline?_stream_fields={{ stream_fields }}&_msg_field=message&_time_field=timestamp"
+    method: post
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    auth:
+      strategy: basic
+      # Vector expands $VAR in its configuration, "$$" is a literal "$".
+      user: {{ vector_vlogs_auth.username | replace('$', '$$') | to_json }}
+      password: {{ vector_vlogs_auth.password | replace('$', '$$') | to_json }}
+    healthcheck:
+      enabled: false
+{% endmacro %}
+sources:
+{% if vector_caddy_logs %}
+  {{ vector_name }}_caddy:
+    type: file
+    include:
+{% for log in vector_caddy_logs %}
+      - {{ log.path }}
+{% endfor %}
+{% endif %}
+
+transforms:
+{% if vector_caddy_logs %}
+  {{ vector_name }}_access:
+    type: remap
+    inputs: [{{ vector_name }}_caddy]
+    # Skip lines that aren't access log entries instead of sending them.
+    drop_on_abort: true
+    drop_on_error: true
+    reroute_dropped: false
+    source: |
+      services = {{ vector_caddy_logs | items2dict(key_name='path', value_name='service') | to_json }}
+      formats = {{ dict(vector_caddy_logs | map(attribute='path') | zip(vector_caddy_logs | map(attribute='format', default='caddy'))) | to_json }}
+      file = string!(.file)
+      log = object!(parse_json!(.message))
+      # Bring both formats to the same fields. Durations are in seconds,
+      # size is the response body and request_size the bytes received (only
+      # in logs that have it: Caddy's bytes_read is the request body, nginx's
+      # request_length includes the request line and headers).
+      r = if get!(formats, [file]) == "nginx" {
+        # The *_vector log_format in roles/icos.cpmeta/templates/cpmeta.conf
+        # and roles/icos.cpdata/templates/cpdata.conf.
+        {
+          "ts": to_float!(log.ts),
+          "host": log.host,
+          "method": log.method,
+          "uri": log.uri,
+          "status": log.status,
+          "duration": to_float!(log.request_time),
+          "size": log.size,
+          "request_size": log.request_size,
+          "request_id": log.request_id,
+        }
+      } else {
+        if log.msg != "handled request" { abort }
+        request = object!(log.request)
+        {
+          "ts": float!(log.ts),
+          "host": request.host,
+          "method": request.method,
+          "uri": request.uri,
+          "status": log.status,
+          "duration": float!(log.duration),
+          "size": log.size,
+          "request_size": log.bytes_read,
+          "request_id": log.request_id,
+        }
+      }
+      method = string!(r.method)
+      uri = string!(r.uri)
+      path = string!(split(uri, "?", limit: 2)[0])
+      status = int!(r.status)
+      service = string!(get!(services, [file]))
+      . = {
+        "timestamp": from_unix_timestamp!(to_int(r.ts * 1000000), unit: "microseconds"),
+        "message": method + " " + uri + " " + to_string(status),
+        "service": service,
+        "env": {{ metrics_env | to_json }},
+        "domain": string!(r.host),
+        "method": method,
+        "path": path,
+        "uri": uri,
+        "status": status,
+        "duration_ms": round(r.duration * 1000, precision: 1),
+        "size": r.size,
+        "request_id": r.request_id,
+      }
+      if is_integer(r.request_size) {
+        .request_size = r.request_size
+      }
+{% endif %}
+
+sinks:
+{% if vector_caddy_logs %}
+{{ vlogs_sink(vector_name ~ '_access', 'service,env,domain') }}
+{%- endif %}

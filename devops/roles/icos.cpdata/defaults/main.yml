@@ -9,6 +9,10 @@ cpdata_meta_addr: 127.0.0.1
 cpdata_bind_addr: "{{ coreapp_bind_addr }}"
 cpdata_host: "{{ coreapp_httpproxy_host }}"
 cpdata_port: 9011
+# A JSON access log for vector to ship to VictoriaLogs (roles/icos.vector,
+# with format: nginx in vector_caddy_logs).
+cpdata_nginx_vector_log: false
+cpdata_nginx_vector_log_path: "/var/log/nginx/{{ cpdata_nginxsite_name }}.vector.log"
 
 cpdata_irods_pass:           "{{ vault_cpdata_irods_pass }}"
 cpdata_dlreporter_pass:      "{{ vault_cpdata_dlreporter_pass }}"
