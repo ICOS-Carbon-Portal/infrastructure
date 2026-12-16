@@ -23,6 +23,8 @@ MemoryMax={{ vector_memory_max }}
 # Read the Caddy logs (owned by caddy, mode 0600) and the configuration
 # (root, mode 0600) without running as root.
 AmbientCapabilities=CAP_DAC_READ_SEARCH
+# Read the system journal (the journald source runs journalctl).
+SupplementaryGroups=systemd-journal
 CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 
 # sandboxing

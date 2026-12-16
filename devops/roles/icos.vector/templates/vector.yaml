@@ -5,6 +5,11 @@
 # - Caddy access logs. Only the fields below are sent, client IPs, headers and
 #   user agents stay on this host.
 {% endif %}
+{% if vector_journald_units %}
+# - The journal (stdout/stderr) of the systemd units
+#   {{ vector_journald_units | map(attribute='unit') | join(', ') }}, with
+#   multiline entries (stack traces) joined into one.
+{% endif %}
 #
 # Vector loads every file in this directory into one topology, so component
 # names are prefixed with the name of the file.
@@ -36,6 +41,16 @@ sources:
 {% for log in vector_caddy_logs %}
       - {{ log.path }}
 {% endfor %}
+{% endif %}
+{% if vector_journald_units %}
+  {{ vector_name }}_journald:
+    type: journald
+    # Unit names without a "." get ".service" appended.
+    include_units: {{ vector_journald_units | map(attribute='unit') | list | to_json }}
+    # Without a checkpoint (the first start), begin at the current end of the
+    # journal instead of sending everything since boot. Later starts resume
+    # from the checkpoint in data_dir.
+    since_now: true
 {% endif %}
 
 transforms:
@@ -108,8 +123,82 @@ transforms:
         .request_size = r.request_size
       }
 {% endif %}
+{% if vector_journald_units %}
+  {{ vector_name }}_app:
+    type: remap
+    inputs: [{{ vector_name }}_journald]
+    drop_on_error: true
+    reroute_dropped: false
+    # Keep only the fields we ship and the IDs needed for multiline grouping.
+    source: |
+      services = {{ vector_journald_units | items2dict(key_name='unit', value_name='service') | to_json }}
+      unit = replace(string(._SYSTEMD_UNIT) ?? "", r'\.service$', "")
+      message = string(.message) ?? ""
+      event = {
+        "timestamp": .timestamp,
+        "message": message,
+        "service": string(get(services, [unit]) ?? null) ?? unit,
+        "env": {{ metrics_env | to_json }},
+        "host": .host,
+        "unit": unit,
+        "journal_stream_id": string(._STREAM_ID) ?? "",
+        "journal_invocation_id": string(._SYSTEMD_INVOCATION_ID) ?? "",
+      }
+      # Logback lines ("<date> <time> LEVEL [Logger] ..."), other lines (JVM
+      # output, stack traces) are sent without level and logger.
+      line, err = parse_regex(message, r'^\S+ \S+ (?P<level>[A-Z]+)\s+\[(?P<logger>[^\]]*)\]')
+      if err == null {
+        event.level = line.level
+        event.logger = line.logger
+      }
+      # cpmeta's request id, the same as request_id in the access log. Logged
+      # as "[requestId=<id>] " (logback MDC) on every line logged while
+      # handling the request, or by older cpmeta builds only in the
+      # "... request <id> completed ..." lines.
+      req, err = parse_regex(message, r'\[requestId=(?P<id>[A-Za-z0-9._-]{1,64})\] ')
+      if err != null {
+        req, err = parse_regex(message, r'request (?P<id>[A-Za-z0-9._-]{1,64}) completed with status')
+      }
+      if err == null {
+        event.request_id = req.id
+      }
+      . = event
+
+  # Native journal records and other entries without a stream ID pass through.
+  {{ vector_name }}_app_streams:
+    type: route
+    inputs: [{{ vector_name }}_app]
+    route:
+      stream: .journal_stream_id != ""
+
+  # Each logback header starts a new entry. Unprefixed output on the same
+  # stream can be appended until the next header or a flush.
+  {{ vector_name }}_app_multiline:
+    type: reduce
+    inputs: [{{ vector_name }}_app_streams.stream]
+    group_by: [host, unit, journal_stream_id, journal_invocation_id]
+    starts_when: exists(.level)
+    # Send an entry once no line has been added to it for this long, or once
+    # it has this many lines.
+    expire_after_ms: 2000
+    max_events: 500
+    merge_strategies:
+      message: concat_newline
+      # Keep the time of the first line, without adding a timestamp_end.
+      timestamp: discard
+
+  {{ vector_name }}_app_ready:
+    type: remap
+    inputs: [{{ vector_name }}_app_multiline, {{ vector_name }}_app_streams._unmatched]
+    source: |
+      del(.journal_stream_id)
+      del(.journal_invocation_id)
+{% endif %}
 
 sinks:
 {% if vector_caddy_logs %}
 {{ vlogs_sink(vector_name ~ '_access', 'service,env,domain') }}
+{%- endif %}
+{% if vector_journald_units %}
+{{ vlogs_sink(vector_name ~ '_app_ready', 'service,env,host') }}
 {%- endif %}
