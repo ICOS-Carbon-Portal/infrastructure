@@ -90,6 +90,28 @@ ansible-playbook -i production.inventory -t cpmeta_proxy,cpdata_proxy core.yml
 ansible-playbook -i production.inventory -t core_vector core.yml
 ```
 
+The "Requests" dashboard shows the requests of a service (pick cpmeta or
+cpdata at the top) by kind of endpoint: count, 5xx share, median/p95/max duration and bytes received per
+group, requests per minute and p95 duration over time, and the slowest and
+most recent requests (with bytes sent and received). Vector puts each
+request into an `endpoint_group` field by method and path, following
+`vector_endpoint_groups` in `roles/icos.vector`: for cpdata downloads,
+tabular, previews, ingestion, download_stats, session, operations, web_apps;
+for cpmeta sparql, upload, landing_pages, metadata, labeling, curation,
+sitemaps, session, operations, web_apps; `other` for the rest. Update the
+rules there when the services get new routes. A service shows up on the
+dashboard once it has rules and its access log is shipped; give a new group
+a colour in the dashboard's per-group overrides. Durations are the proxy's, until
+the last byte is sent, so downloads and uploads include the transfer. The
+bytes received (`request_size`) are nginx's `$request_length` in production
+(including the request line and headers) and Caddy's `bytes_read` (the body)
+on test-fs4; both count what actually arrived, also for chunked or aborted
+uploads. On
+test-fs4 the cpdata site in `core_caddy_conf` writes the log, apply it with
+`-t core_caddy_proxy,core_vector`. Check the grouping with e.g.
+`{service="cpdata", env="test-fs4"} | stats by (endpoint_group, method) count()`
+in Explore.
+
 On a core host with `core_vector_app_enable: true` (test-fs4 and production),
 vector also sends the journal of the systemd units in `vector_journald_units`
 (cpmeta's and cpdata's logs, as `service="cpmeta-app"` and
