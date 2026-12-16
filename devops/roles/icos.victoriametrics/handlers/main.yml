@@ -2,3 +2,10 @@
   service:
     name: docker
     state: reloaded
+
+- name: restart grafana
+  community.docker.docker_compose_v2:
+    project_src: "{{ vm_home }}"
+    services:
+      - grafana
+    state: restarted

@@ -67,6 +67,22 @@ ansible-playbook -i test-fs4.inventory -t cpdata_setup,cpdata_restart,cpdata_vma
 ansible-playbook -i production.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 
+The cpmeta and cpdata dashboards are provisioned from
+`roles/icos.victoriametrics/files/grafana/dashboards/core-services/` into the
+"Core services" folder of <https://graf.icos-cp.eu>, using the "Core services"
+and "Core services logs" datasources. An "Environment" selector at the top of
+each dashboard picks the deployment by its `env` label or field. Install them,
+VictoriaLogs and the Caddy routes on cdb with:
+
+```sh
+ansible-playbook -i production.inventory -t prom,caddy prom-victoriametrics.yml
+```
+
+The Caddy on cdb only accepts metrics (`/api/*`) and logs (`/vlogs/insert/*`)
+from the IPs in its `icosip` snippet in `prom-victoriametrics.yml`, with the
+vmagent basic auth. The latency graphs don't link to the log, use the
+recent-request tables for that.
+
 ## Deploying Drupal websites
 
 The Drupal playbook requires a `website` parameter. It can be one website short name, a list of short names, or `all`.

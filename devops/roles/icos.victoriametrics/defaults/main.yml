@@ -7,6 +7,13 @@ vm_vm_retention: 1
 vm_upgrade: "{{ upgrade_everything | default(False) | bool }}"
 
 
+# VICTORIALOGS
+# Access logs of the core services, shipped by vector (roles/icos.vector) and
+# listed in the "Core services" dashboards.
+vm_vlogs_port: 9428
+vm_vlogs_retention: 14d
+
+
 # GRAFANA
 # The external grafana address used for the reverse proxy.
 vm_graf_port: 3000
