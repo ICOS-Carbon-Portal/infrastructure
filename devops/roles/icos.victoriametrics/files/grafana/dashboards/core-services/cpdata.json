@@ -1,6 +1,6 @@
 {
-  "uid": "cpdata-ingestion",
-  "title": "Ingestion",
+  "uid": "cpdata",
+  "title": "cpdata",
   "description": "Data received by cpdata, from the proxy access log (nginx in production, Caddy on test-fs4): bytes received per endpoint group, and size and throughput of the uploads in the ingestion group (PUT/POST /objects/{id}, /tryingest, /upload/etc).",
   "tags": [
     "cpdata"

@@ -93,8 +93,8 @@ ansible-playbook -i production.inventory -t core_vector core.yml
 The "Requests" dashboard shows the requests of a service (pick cpmeta or
 cpdata at the top) by kind of endpoint: count, 5xx share, median/p95/max duration and bytes received per
 group, requests per minute and p95 duration over time, and the slowest and
-most recent requests (with bytes sent and received). The cpdata
-"Ingestion" dashboard shows the bytes received per group and the size and
+most recent requests (with bytes sent and received). The "cpdata"
+dashboard shows the bytes received per group and the size and
 throughput of the uploads in cpdata's ingestion group. Vector puts each
 request into an `endpoint_group` field by method and path, following
 `vector_endpoint_groups` in `roles/icos.vector`: for cpdata downloads,
