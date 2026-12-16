@@ -2,6 +2,8 @@
 vm_home: /opt/victoriametrics
 vm_scrape_conf: ""
 vm_vm_port: 8428
+# How long metrics are kept, in months.
+vm_vm_retention: 1
 vm_upgrade: "{{ upgrade_everything | default(False) | bool }}"
 
 
