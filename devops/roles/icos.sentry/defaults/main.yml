@@ -27,6 +27,13 @@ sentry_backup_keep_within: 7d
 sentry_backup_keep_daily: 30
 sentry_backup_keep_weekly: 150
 sentry_backup_create_logical_export: true
+# Stopped first with a short timeout: they ignore SIGTERM and would otherwise
+# each wait out the full 120 s stop timeout.
+sentry_backup_fast_stop_services:
+  - sentry-cleanup
+  - symbolicator-cleanup
+  - symbolicator
+sentry_backup_fast_stop_timeout: 5
 sentry_backup_volume_prefixes:
   - sentry-
   - sentry-self-hosted_

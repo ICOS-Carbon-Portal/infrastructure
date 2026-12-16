@@ -59,6 +59,10 @@
       mapfile -t volume_paths <<< "$volume_mounts"
 
       restart_needed=1
+      # These services keep no state of their own and do not handle SIGTERM
+      # (their PID 1 has no handler), so stopping them otherwise always waits
+      # out the full timeout. Stop them first with a short timeout.
+      docker compose stop --timeout {{ sentry_backup_fast_stop_timeout | int }} {{ sentry_backup_fast_stop_services | map('quote') | join(' ') }}
       docker compose stop --timeout 120
 
       {{ bbclient_all }} create --stats --verbose "::{now}" "$sentry_home" "${volume_paths[@]}"
