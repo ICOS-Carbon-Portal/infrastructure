@@ -50,6 +50,13 @@ esac''',
         self.assertLess(log.index("borg create"), log.index("docker compose up"))
         self.assertLess(log.index("docker compose up"), log.index("borg prune"))
 
+    def test_slow_services_stopped_first_with_short_timeout(self):
+        rc, log = self.run_backup()
+        self.assertEqual(rc, 0)
+        fast = "docker compose stop --timeout 5 sentry-cleanup symbolicator-cleanup symbolicator"
+        self.assertLess(log.index(fast), log.index("docker compose stop --timeout 120"))
+        self.assertLess(log.index("docker compose stop --timeout 120"), log.index("borg create"))
+
     def test_export_failure_does_not_block_backup(self):
         rc, log = self.run_backup("export")
         self.assertEqual(rc, 0)
