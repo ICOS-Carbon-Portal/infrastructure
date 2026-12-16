@@ -35,6 +35,10 @@ services:
       - ./grafana/data:/var/lib/grafana
       - ./grafana/provisioning/:/etc/grafana/provisioning/
       - ./grafana/grafana.ini:/etc/grafana/grafana.ini
+    labels:
+      # Recreate grafana when the core services datasources change.
+      org.icos-cp.config-sha256: "{{ lookup('ansible.builtin.template',
+        'core-datasource.yml') | hash('sha256') }}"
     networks:
       - vm_net
     restart: always
