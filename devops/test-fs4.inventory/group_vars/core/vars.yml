@@ -1,0 +1,5 @@
+# rdfStore is enabled here (default false in group_vars/all/core.yml). Both hosts read it:
+# core_host deploys rdfStore/cpmeta by it, core_server's caddy config routes /sparql by it.
+# Set in group_vars rather than in core.yml's `all: vars:`, which the playbook-level
+# group_vars/all overrides.
+cpmeta_rdfstore_enable: true

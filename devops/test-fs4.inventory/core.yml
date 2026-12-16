@@ -50,9 +50,6 @@ all:
 
     activity_log_ignore_ips: []
 
-    # rdfStore is disabled here: core.yml removes it from the host (see group_vars/all/core.yml)
-    cpmeta_rdfstore_enable: false
-
   children:
     core_host:
       hosts:
@@ -246,3 +243,9 @@ all:
         # doi - proxy
         doi_certbot_name: doi-test
         doi_nginxsite_name: doi-test
+
+    # Both core hosts, for settings they must agree on (group_vars/core/)
+    core:
+      children:
+        core_host:
+        core_server:
