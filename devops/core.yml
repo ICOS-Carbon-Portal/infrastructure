@@ -114,6 +114,17 @@
     - role: icos.vmagent
       tags: vmagent
       when: core_vmagent_enable | default(False)
+    # The journal of the applications (vector_journald_units) is sent to
+    # VictoriaLogs on cdb, where it can be searched in Grafana.
+    - role: icos.vector
+      tags:
+        - vector
+        - core_vector_app
+      vars:
+        vector_name: "core-app-{{ metrics_env }}"
+        # Shipped by the core_server play above.
+        vector_caddy_logs: []
+      when: core_vector_app_enable | default(False)
     - role: icos.cpmeta
     - role: icos.cpdata
     - role: icos.cpauth

@@ -7,8 +7,8 @@
 
 - name: Check that there are logs to ship
   assert:
-    that: vector_caddy_logs | length > 0
-    fail_msg: Set vector_caddy_logs for {{ vector_name }}
+    that: vector_caddy_logs | length > 0 or vector_journald_units | length > 0
+    fail_msg: Set vector_caddy_logs and/or vector_journald_units for {{ vector_name }}
 
 - name: Check whether vector is installed
   stat:
