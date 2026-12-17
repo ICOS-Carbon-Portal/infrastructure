@@ -105,163 +105,15 @@
   ],
   "panels": [
     {
-      "id": 1,
-      "type": "row",
-      "title": "Metadata package",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 2,
-      "type": "timeseries",
-      "title": "Rate",
-      "gridPos": {
-        "x": 0,
-        "y": 1,
-        "w": 13,
-        "h": 8
-      },
-      "interval": "1m",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "core-victorialogs"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "core-victorialogs"
-          },
-          "editorMode": "code",
-          "queryType": "statsRange",
-          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | math floor(status / 100) as c | format \"<c>xx\" as class | stats by (class) rate() as per_second | math per_second * 60 as per_minute | delete per_second"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#e87ba4"
-          },
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 80,
-            "showPoints": "never",
-            "spanNulls": false,
-            "axisLabel": "req/min",
-            "axisPlacement": "left",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "2xx"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#5794F2"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "4xx"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#FF9830"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "5xx"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#F2495C"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "3xx"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#B877D9"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "description": "POST /upload requests per minute by status class, from the Caddy access log.",
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^.*class=\"([^\"]*)\".*$",
-            "renamePattern": "$1"
-          }
-        }
-      ]
-    },
-    {
       "id": 3,
       "type": "table",
       "title": "Recent metadata uploads",
-      "description": "The 50 newest POST /upload requests in the selected range, filtered by the Object id variable, from the Caddy access log. Object is the id of the data or document object whose metadata was uploaded (empty for collections); click it to open its landing page or to show only that object (its data upload in the Data section). Click a column header to sort, e.g. by duration. Click a time to open the cpmeta log from 30 s before the request started to 30 s after it ended.",
+      "description": "The 50 newest POST /upload requests in the selected range, filtered by the Object id variable, from the Caddy access log. Object is the id of the data or document object whose metadata was uploaded (empty for collections); click it to open its landing page or to show only that object (its data upload in \"Recent object uploads\"). Click a column header to sort, e.g. by duration. Click a time to open the cpmeta log from 30 s before the request started to 30 s after it ended.",
       "gridPos": {
-        "x": 13,
-        "y": 1,
-        "w": 11,
-        "h": 13
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 12
       },
       "datasource": {
         "type": "victoriametrics-logs-datasource",
@@ -531,701 +383,14 @@
       }
     },
     {
-      "id": 4,
-      "type": "timeseries",
-      "title": "Latency",
-      "gridPos": {
-        "x": 0,
-        "y": 9,
-        "w": 13,
-        "h": 8
-      },
-      "interval": "1m",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "core-victorialogs"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "core-victorialogs"
-          },
-          "editorMode": "code",
-          "queryType": "statsRange",
-          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | stats quantile(0.95, duration_ms) as p95, quantile(0.5, duration_ms) as median"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "min": 0,
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 80,
-            "showPoints": "never",
-            "spanNulls": false,
-            "axisPlacement": "left"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "median"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#2a78d6"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "p95"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#eb6834"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "description": "Median and 95th percentile per interval, as measured by Caddy.",
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^.*(median|p95).*$",
-            "renamePattern": "$1"
-          }
-        }
-      ]
-    },
-    {
-      "id": 5,
-      "type": "stat",
-      "title": "Count",
-      "description": "POST /upload requests in the selected range, any status, from the Caddy access log.",
-      "gridPos": {
-        "x": 13,
-        "y": 14,
-        "w": 4,
-        "h": 3
-      },
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "core-victorialogs"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "core-victorialogs"
-          },
-          "editorMode": "code",
-          "queryType": "stats",
-          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | stats count() as requests"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "auto"
-      }
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "5xx share",
-      "description": "Share of uploads in the selected range answered with a 5xx status.",
-      "gridPos": {
-        "x": 17,
-        "y": 14,
-        "w": 4,
-        "h": 3
-      },
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "core-victorialogs"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "core-victorialogs"
-          },
-          "editorMode": "code",
-          "queryType": "stats",
-          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | stats count() as total, count() if (status:>=500) as errors | filter total:>0 | math errors / total as share | delete total, errors"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percentunit",
-          "decimals": 1,
-          "noValue": "–",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "auto"
-      }
-    },
-    {
-      "id": 7,
-      "type": "stat",
-      "title": "p95",
-      "description": "95th percentile of upload response time over the selected range, as measured by Caddy.",
-      "gridPos": {
-        "x": 21,
-        "y": 14,
-        "w": 3,
-        "h": 3
-      },
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "core-victorialogs"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "core-victorialogs"
-          },
-          "editorMode": "code",
-          "queryType": "stats",
-          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | stats quantile(0.95, duration_ms) as p95"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "ms",
-          "noValue": "–",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "none",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "auto"
-      }
-    },
-    {
-      "id": 8,
-      "type": "row",
-      "title": "Data",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 17,
-        "w": 24,
-        "h": 1
-      },
-      "panels": []
-    },
-    {
-      "id": 9,
-      "type": "timeseries",
-      "title": "Data received",
-      "description": "Bytes received by the proxy per interval by endpoint group (request bodies; for ingestion the uploaded files).",
-      "gridPos": {
-        "x": 0,
-        "y": 18,
-        "w": 8,
-        "h": 12
-      },
-      "interval": "5m",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "core-victorialogs"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "core-victorialogs"
-          },
-          "editorMode": "code",
-          "queryType": "statsRange",
-          "expr": "{service=\"cpdata\", env=\"$env\"} endpoint_group:* request_size:>0 | stats by (endpoint_group) sum(request_size) as received"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "decbytes",
-          "min": 0,
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 80,
-            "showPoints": "never",
-            "spanNulls": false,
-            "axisLabel": "",
-            "axisPlacement": "left",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "downloads"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "tabular"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e76624"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "previews"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#00a888"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "ingestion"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#d28e05"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "download_stats"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e24d8b"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "session"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#0aac23"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "operations"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9887ef"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "web_apps"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#eb6263"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "other"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9c9c9c"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^.*endpoint_group=\"([^\"]*)\".*$",
-            "renamePattern": "$1"
-          }
-        }
-      ]
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "Upload size",
-      "description": "Median, 95th percentile and largest upload per interval: PUT and POST requests in the ingestion group (/objects/{id}, /tryingest, /upload/etc), as bytes received by the proxy, including the request line and headers in production.",
-      "gridPos": {
-        "x": 8,
-        "y": 18,
-        "w": 8,
-        "h": 12
-      },
-      "interval": "5m",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "core-victorialogs"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "core-victorialogs"
-          },
-          "editorMode": "code",
-          "queryType": "statsRange",
-          "expr": "{service=\"cpdata\", env=\"$env\"} endpoint_group:=ingestion method:in(\"PUT\", \"POST\") request_size:>0 | stats quantile(0.5, request_size) as median, quantile(0.95, request_size) as p95, max(request_size) as max"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "decbytes",
-          "custom": {
-            "drawStyle": "points",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "always",
-            "pointSize": 7,
-            "spanNulls": false,
-            "axisPlacement": "left",
-            "scaleDistribution": {
-              "type": "log",
-              "log": 10
-            }
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "median"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "p95"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e76624"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "max"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9c9c9c"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^.*(median|p95|max).*$",
-            "renamePattern": "$1"
-          }
-        }
-      ]
-    },
-    {
-      "id": 11,
-      "type": "timeseries",
-      "title": "Upload throughput",
-      "description": "Upload speed (bytes received / request duration) of ingestion uploads of at least 1 MB: median and the slowest 5% (5th percentile). Low values mean slow clients or networks rather than slow processing, which shows in the request duration of small uploads.",
-      "gridPos": {
-        "x": 16,
-        "y": 18,
-        "w": 8,
-        "h": 12
-      },
-      "interval": "5m",
-      "datasource": {
-        "type": "victoriametrics-logs-datasource",
-        "uid": "core-victorialogs"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "victoriametrics-logs-datasource",
-            "uid": "core-victorialogs"
-          },
-          "editorMode": "code",
-          "queryType": "statsRange",
-          "expr": "{service=\"cpdata\", env=\"$env\"} endpoint_group:=ingestion method:in(\"PUT\", \"POST\") request_size:>=1000000 duration_ms:>0 | math request_size * 1000 / duration_ms as bytes_per_s | stats quantile(0.5, bytes_per_s) as median, quantile(0.05, bytes_per_s) as slowest_5pct"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "custom": {
-            "drawStyle": "points",
-            "lineWidth": 2,
-            "fillOpacity": 0,
-            "showPoints": "always",
-            "pointSize": 7,
-            "spanNulls": false,
-            "axisPlacement": "left",
-            "scaleDistribution": {
-              "type": "log",
-              "log": 10
-            }
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "median"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "slowest_5pct"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#e76624"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^.*(median|slowest_5pct).*$",
-            "renamePattern": "$1"
-          }
-        }
-      ]
-    },
-    {
       "id": 12,
       "type": "table",
       "title": "Recent object uploads",
       "description": "The 50 newest uploads of data objects (PUT/POST /objects/{id}, ETC uploads are in \"Recent ETC uploads\") in the selected range, filtered by the Object id variable. Metadata is the number of cpmeta metadata uploads (POST /upload) for the same object in the selected range, with the time of the first; \"none\" (orange) means none in the range: the metadata was uploaded earlier (widen the range) or not at all. Click an object for its landing page, or to show only that object. Click a time to open the cpdata log from 30 s before the request started to 30 s after it ended.",
       "gridPos": {
-        "x": 0,
-        "y": 30,
-        "w": 24,
+        "x": 12,
+        "y": 0,
+        "w": 12,
         "h": 12
       },
       "datasource": {
@@ -1550,13 +715,848 @@
       }
     },
     {
+      "id": 1,
+      "type": "row",
+      "title": "Metadata package",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Rate",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 21,
+        "h": 9
+      },
+      "interval": "1m",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | math floor(status / 100) as c | format \"<c>xx\" as class | stats by (class) rate() as per_second | math per_second * 60 as per_minute | delete per_second"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#e87ba4"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisLabel": "req/min",
+            "axisPlacement": "left",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "3xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B877D9"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "POST /upload requests per minute by status class, from the Caddy access log.",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^.*class=\"([^\"]*)\".*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Count",
+      "description": "POST /upload requests in the selected range, any status, from the Caddy access log.",
+      "gridPos": {
+        "x": 21,
+        "y": 13,
+        "w": 3,
+        "h": 6
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "stats",
+          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | stats count() as requests"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "5xx share",
+      "description": "Share of uploads in the selected range answered with a 5xx status.",
+      "gridPos": {
+        "x": 21,
+        "y": 19,
+        "w": 3,
+        "h": 6
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "stats",
+          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | stats count() as total, count() if (status:>=500) as errors | filter total:>0 | math errors / total as share | delete total, errors"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "noValue": "–",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Latency",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 21,
+        "h": 9
+      },
+      "interval": "1m",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | stats quantile(0.95, duration_ms) as p95, quantile(0.5, duration_ms) as median"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "left"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "median"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#2a78d6"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6834"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Median and 95th percentile per interval, as measured by Caddy.",
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^.*(median|p95).*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "p95",
+      "description": "95th percentile of upload response time over the selected range, as measured by Caddy.",
+      "gridPos": {
+        "x": 21,
+        "y": 25,
+        "w": 3,
+        "h": 6
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "stats",
+          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/upload\" method:=\"POST\" | stats quantile(0.95, duration_ms) as p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "noValue": "–",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Data",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Data received",
+      "description": "Bytes received by the proxy per interval by endpoint group (request bodies; for ingestion the uploaded files).",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 8,
+        "h": 12
+      },
+      "interval": "5m",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "{service=\"cpdata\", env=\"$env\"} endpoint_group:* request_size:>0 | stats by (endpoint_group) sum(request_size) as received"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisLabel": "",
+            "axisPlacement": "left",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "downloads"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tabular"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "previews"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ingestion"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "download_stats"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e24d8b"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "session"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "operations"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9887ef"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "web_apps"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6263"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9c9c9c"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^.*endpoint_group=\"([^\"]*)\".*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Upload size",
+      "description": "Median, 95th percentile and largest upload per interval: PUT and POST requests in the ingestion group (/objects/{id}, /tryingest, /upload/etc), as bytes received by the proxy, including the request line and headers in production.",
+      "gridPos": {
+        "x": 8,
+        "y": 32,
+        "w": 8,
+        "h": 12
+      },
+      "interval": "5m",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "{service=\"cpdata\", env=\"$env\"} endpoint_group:=ingestion method:in(\"PUT\", \"POST\") request_size:>0 | stats quantile(0.5, request_size) as median, quantile(0.95, request_size) as p95, max(request_size) as max"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "custom": {
+            "drawStyle": "points",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 7,
+            "spanNulls": false,
+            "axisPlacement": "left",
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "median"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "max"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9c9c9c"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^.*(median|p95|max).*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Upload throughput",
+      "description": "Upload speed (bytes received / request duration) of ingestion uploads of at least 1 MB: median and the slowest 5% (5th percentile). Low values mean slow clients or networks rather than slow processing, which shows in the request duration of small uploads.",
+      "gridPos": {
+        "x": 16,
+        "y": 32,
+        "w": 8,
+        "h": 12
+      },
+      "interval": "5m",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "statsRange",
+          "expr": "{service=\"cpdata\", env=\"$env\"} endpoint_group:=ingestion method:in(\"PUT\", \"POST\") request_size:>=1000000 duration_ms:>0 | math request_size * 1000 / duration_ms as bytes_per_s | stats quantile(0.5, bytes_per_s) as median, quantile(0.05, bytes_per_s) as slowest_5pct"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "points",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "always",
+            "pointSize": 7,
+            "spanNulls": false,
+            "axisPlacement": "left",
+            "scaleDistribution": {
+              "type": "log",
+              "log": 10
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "median"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "slowest_5pct"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^.*(median|slowest_5pct).*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
+    },
+    {
       "id": 13,
       "type": "table",
       "title": "Recent ETC uploads",
       "description": "The 50 newest ETC uploads (PUT /upload/etc/<md5>/<file>) in the selected range. Station is the start of the file name. The server creates the metadata and the object itself, without a POST /upload through the proxy, and the request carries the MD5, not the SHA-256, so there is no object id and the Object id variable doesn't apply. MD5 d41d8cd98f00b204e9800998ecf8427e is that of an empty file. Click a time to open the cpdata log from 30 s before the request started to 30 s after it ended.",
       "gridPos": {
         "x": 0,
-        "y": 42,
+        "y": 44,
         "w": 24,
         "h": 12
       },

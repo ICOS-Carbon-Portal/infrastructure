@@ -111,13 +111,14 @@ same way as for `/sparql` (`_vector_upload` log_format in nginx,
 `log_append <upload_body {http.request.body}` in Caddy). cpdata's
 `PUT`/`POST /objects/<hash>` get the same `object_id` (from the path).
 
-The "Data uploads" dashboard has a "Metadata package" section (cpmeta's
-`POST /upload`: rate, latency, count, 5xx share, "Recent metadata uploads")
-and a "Data" section (cpdata: bytes received per endpoint group, size and
-throughput of the uploads in the ingestion group, "Recent object uploads",
-"Recent ETC uploads"). The "Object" column of "Recent metadata uploads" and
-"Recent object uploads" links to the landing page and can filter both tables
-to that object (the "Object id" variable at the top). "Recent object uploads"
+The "Data uploads" dashboard starts with "Recent metadata uploads" (cpmeta's
+`POST /upload`) and "Recent object uploads" (cpdata's `PUT`/`POST
+/objects/<id>`) side by side, then has a "Metadata package" section (count,
+5xx share, p95, rate and latency of `POST /upload`) and a "Data" section
+(cpdata: bytes received per endpoint group, size and throughput of the
+uploads in the ingestion group, "Recent ETC uploads"). The "Object" column of
+the two tables at the top links to the landing page and can filter both
+tables to that object (the "Object id" variable at the top). "Recent object uploads"
 shows, per `PUT`/`POST /objects/<id>`, whether cpmeta got metadata for that
 object in the selected range. ETC uploads (`PUT /upload/etc/<md5>/<file>`)
 are listed separately, by station and file name: cpdata creates their
