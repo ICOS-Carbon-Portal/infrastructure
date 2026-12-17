@@ -55,12 +55,14 @@ services:
       - ./grafana/grafana.ini:/etc/grafana/grafana.ini
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
     labels:
-      # Recreate grafana when the provisioning of the core services changes.
+      # Recreate grafana when grafana.ini or the provisioning of the core
+      # services changes.
       org.icos-cp.config-sha256: "{{ (
         query('ansible.builtin.file',
               'grafana/provisioning/dashboards/core-services.yml',
               rstrip=false)
         + [lookup('ansible.builtin.template', 'core-datasource.yml')]
+        + [lookup('ansible.builtin.template', 'grafana.ini')]
         ) | join('\n') | hash('sha256') }}"
     networks:
       - vm_net

@@ -181,6 +181,19 @@ VictoriaLogs and the Caddy routes on cdb with:
 ansible-playbook -i production.inventory -t prom,caddy prom-victoriametrics.yml
 ```
 
+The "Overview" dashboard is Grafana's home page (`default_home_dashboard_path`
+in `grafana.ini`, unless a home dashboard is picked in the preferences). It
+has the most important numbers of cpmeta and cpdata for the selected range:
+uptime ("Down" when vmagent can't scrape the JMX exporter), requests, 5xx
+share and ERROR lines in the application log of each, cpmeta's SPARQL
+queries and their p95, the p95 of the landing pages and the metadata uploads,
+cpdata's downloads, data sent, object uploads and data received, requests per
+minute by status class, and heap and CPU of both. Click a number or a graph
+for the dashboard with the details. Those that open "Requests" set its filters
+to match: the 5xx share and a status class in the request graphs set
+"Status", SPARQL, landing pages, uploads and downloads set "Endpoint group"
+(and "Status" to 2xx where the number only counts 2xx).
+
 Removing a dashboard's file removes it from cdb (the "Remove obsolete core
 services dashboards" task, add the file there), but as the provider has
 `disableDeletion: true`, Grafana only stops provisioning it: delete the
