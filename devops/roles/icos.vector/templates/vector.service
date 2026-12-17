@@ -1,0 +1,54 @@
+# {{ ansible_managed }}
+# Based on etc/systemd/hardened-vector.service in the vector release.
+
+[Unit]
+Description=Vector, ships logs to VictoriaLogs
+Documentation=https://vector.dev
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+# Vector keeps its read positions here, the default data_dir.
+StateDirectory=vector
+ExecStart=/usr/local/bin/vector --config-dir {{ vector_config_dir }}
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=10
+
+# Keep vector from taking memory from the applications on the host.
+MemoryHigh={{ vector_memory_high }}
+MemoryMax={{ vector_memory_max }}
+
+# Read the Caddy logs (owned by caddy, mode 0600) and the configuration
+# (root, mode 0600) without running as root.
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+# Read the system journal (the journald source runs journalctl).
+SupplementaryGroups=systemd-journal
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+
+# sandboxing
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+NoNewPrivileges=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+SystemCallFilter=@system-service @debug
+SystemCallArchitectures=native
+UMask=077
+
+[Install]
+WantedBy=multi-user.target

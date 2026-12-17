@@ -1,7 +1,8 @@
 cpmeta_user: cpmeta
 cpmeta_home: /home/cpmeta
-# Absolute: the service runs in cpmeta_home, but Ansible's file task would
-# resolve a relative path from the SSH user's home.
+# cpmeta's own embedded RDF store, used only when the separate rdfStore service is disabled
+# (cpmeta_rdfstore_enable: false). Absolute: the service runs in cpmeta_home, but Ansible's file
+# task would resolve a relative path from the SSH user's home.
 cpmeta_rdfstorage_path: "{{ cpmeta_home }}/rdfStorage"
 
 cpmeta_servicename: cpmeta
@@ -10,18 +11,18 @@ cpmeta_servicename: cpmeta
 # the ordinary one is undergoing maintenance.
 cpmeta_readonly_mode: false
 
-cpmeta_db_name: rdflog
-cpmeta_db_user: rdflog
-cpmeta_db_port: 2345
-cpmeta_db_pass: "{{ rdflog_db_pass }}"
-
-doi_password_icos: "{{ vault_doi_password }}"
-
 cpmeta_backup_enable: true
 
 cpmeta_bind_addr: "{{ coreapp_bind_addr }}"
 cpmeta_host: "{{ coreapp_httpproxy_host }}"
 cpmeta_port: 9094
+
+# JVM metrics (heap, GC, threads, process) from the JMX exporter Java agent
+# (roles/icos.jmx_exporter), on its own loopback port. Scraped by the local
+# vmagent, so only enabled where vmagent is. Set it explicitly where vmagent
+# comes from prom-vmagent.yml instead (production).
+cpmeta_jmx_exporter_enable: "{{ core_vmagent_enable | default(false) }}"
+cpmeta_jmx_exporter_port: 9097
 
 
 # nginx limits per client IP (requests/second and burst), and the shared limit
@@ -33,3 +34,8 @@ cpmeta_sparql_ratelimit_burst: 50
 cpmeta_objects_conn_limit: 40
 # Value of the "environment" field in the nginx limit logs.
 cpmeta_log_environment: production
+# JSON access log for vector to ship to VictoriaLogs (set "format: nginx" on
+# its entry in vector_caddy_logs). Only needed where the proxy is nginx; Caddy
+# deployments ship Caddy's own access log.
+cpmeta_nginx_vector_log: false
+cpmeta_nginx_vector_log_path: "/var/log/nginx/{{ cpmeta_nginxsite_name }}.vector.log"

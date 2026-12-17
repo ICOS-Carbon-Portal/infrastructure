@@ -27,6 +27,7 @@
             remote_ip 194.47.223.139  # fsicos2
             remote_ip 194.47.223.137  # fsicos3
             remote_ip 130.235.99.237  # cdb
+            remote_ip 130.235.92.135  # fsicos4 (test-fs4 vmagent, vector)
         }
 
         (prometheus_auth) {
@@ -62,6 +63,20 @@
 
           respond @api_not_icos 401
           reverse_proxy localhost:{{ vm_vm_port }}
+
+          # VICTORIALOGS - only log ingestion (vector on fsicos4), the logs are
+          # read through grafana. A handle runs before the directives above,
+          # so it checks the IPs itself.
+          handle /vlogs/insert/* {
+            @vlogs_not_icos {
+              not {
+                import icosip
+              }
+            }
+            respond @vlogs_not_icos 401
+            uri strip_prefix /vlogs
+            reverse_proxy localhost:{{ vm_vlogs_port }}
+          }
         }
 
   tasks:

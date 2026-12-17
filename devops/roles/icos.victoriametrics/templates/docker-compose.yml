@@ -13,8 +13,26 @@ services:
     command:
       - "-promscrape.config=/etc/prometheus/prometheus.yml"
       - "-storageDataPath=/storage"
+      - "-retentionPeriod={{ vm_vm_retention }}"
       - "-httpListenAddr=:{{ vm_vm_port }}"
       - "-selfScrapeInterval=10s"
+    networks:
+      - vm_net
+    restart: always
+
+  # https://docs.victoriametrics.com/victorialogs/quickstart/#docker-image
+  victorialogs:
+    hostname: victorialogs
+    container_name: victorialogs
+    image: victoriametrics/victoria-logs
+    ports:
+      - 127.0.0.1:{{ vm_vlogs_port }}:9428
+    volumes:
+      - ./victorialogs/storage:/storage
+    command:
+      - "-storageDataPath=/storage"
+      - "-retentionPeriod={{ vm_vlogs_retention }}"
+      - "-httpListenAddr=:9428"
     networks:
       - vm_net
     restart: always
@@ -25,6 +43,7 @@ services:
     image: {{ vm_graf_image }}
     depends_on:
       - victoriametrics
+      - victorialogs
     ports:
       - 127.0.0.1:{{ vm_graf_port }}:3000
     environment:
@@ -34,6 +53,15 @@ services:
       - ./grafana/data:/var/lib/grafana
       - ./grafana/provisioning/:/etc/grafana/provisioning/
       - ./grafana/grafana.ini:/etc/grafana/grafana.ini
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    labels:
+      # Recreate grafana when the provisioning of the core services changes.
+      org.icos-cp.config-sha256: "{{ (
+        query('ansible.builtin.file',
+              'grafana/provisioning/dashboards/core-services.yml',
+              rstrip=false)
+        + [lookup('ansible.builtin.template', 'core-datasource.yml')]
+        ) | join('\n') | hash('sha256') }}"
     networks:
       - vm_net
     restart: always

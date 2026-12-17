@@ -1,0 +1,9 @@
+# Install the systemd unit; registers _service.
+- name: Add systemd service
+  template:
+    src: cpdata.service
+    dest: /etc/systemd/system/cpdata.service
+  vars:
+    jmx_exporter_name: cpdata
+    jmx_exporter_port: "{{ cpdata_jmx_exporter_port }}"
+  register: _service

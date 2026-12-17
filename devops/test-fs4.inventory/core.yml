@@ -17,8 +17,6 @@ all:
     cpdata_sites_domain: data.fs4vm.fielsites.se
     cpdata_cities_domain: citydata.fs4vm.icos-cp.eu
 
-    cpmeta_virtuoso_domain: meta-virtuoso.fs4vm.icos-cp.eu
-
     cpauth_domains:
       - "{{ cpauth_icos_domain }}"
 
@@ -45,6 +43,11 @@ all:
     showCarbonBadge: "false"
     environmentName: "test-fs4"
 
+    # "env" label on the metrics (vmagent on core_host) and logs (vector on
+    # core_host and core_server) of this deployment; selects it in the Grafana
+    # dashboards
+    metrics_env: test-fs4
+
     activity_log_ignore_ips: []
 
   children:
@@ -55,14 +58,35 @@ all:
       vars:
         coreapp_bind_addr: 0.0.0.0
 
+        # vmagent - remote-writes cpmeta, cpdata and rdfStore JVM metrics to victoriametrics on cdb
+        core_vmagent_enable: true
+        vmagent_remote: "https://prom.icos-cp.eu/api/v1/write"
+        vmagent_auth: "{{ vault_vmagent_auth }}"
+
+        # vector - sends the cpmeta, cpdata and rdfStore journals to VictoriaLogs on cdb
+        core_vector_app_enable: true
+        vector_journald_units:
+          - unit: cpmeta
+            service: cpmeta-app
+          - unit: cpdata
+            service: cpdata-app
+          - unit: cpmeta_rdfstore
+            service: cpmeta-rdfstore-app
+
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"
         cpmeta_backup_enable: false
         cpmeta_config_files:
           - application_production.conf
           - application_production_sensitive.conf
-          - application_staging_amendment.conf
-          - application_virtuoso_amendment.conf
+          - roles/icos.rdf_common/templates/application_staging_amendment.conf
+
+        # rdfStore - application (the RDF4J store, split out of cpmeta)
+        cpmeta_rdfstore_citations_eager_warmup: false
+        # rdfStore restores and serves the same instance servers as cpmeta
+        cpmeta_rdfstore_config_files:
+          - application_rdfstore.conf
+          - roles/icos.rdf_common/templates/application_staging_amendment.conf
 
         # cpdata - application
         cpdata_filestorage_target: "/data/dataAppStorage"
@@ -110,6 +134,14 @@ all:
         coreapp_httpproxy_host: staging-test
         coreapp_host_ip: "{{ fsicos4_ip }}"
 
+        # vector - sends the meta and data access logs to VictoriaLogs on cdb
+        core_vector_enable: true
+        vector_caddy_logs:
+          - path: /var/log/caddy/test-meta.log
+            service: cpmeta
+          - path: /var/log/caddy/test-data.log
+            service: cpdata
+
         core_caddy_name: core-test-fs4
         core_caddy_conf: |
           {{ cpmeta_icos_domain }} {
@@ -123,14 +155,55 @@ all:
                   }
                   # Same id as sent to cpmeta in X-Request-ID
                   log_append request_id {http.request.uuid}
+                  # Log the query of POST /sparql (sent to VictoriaLogs by vector as
+                  # sparql_query). log_append reads the whole body into memory before
+                  # reverse_proxy, hence the limit; the "<" (Caddy 2.11+) adds the field
+                  # before the body is sent on.
+                  @sparql_post {
+                          method POST
+                          path /sparql /sparql/
+                  }
+                  route @sparql_post {
+                          request_body {
+                                  max_size 10MB
+                          }
+                          log_append <sparql_body {http.request.body}
+                  }
+                  # Log the metadata JSON of POST /upload, vector sends the object id
+                  # (from hashSum) as object_id.
+                  @upload_post {
+                          method POST
+                          path /upload
+                  }
+                  route @upload_post {
+                          request_body {
+                                  max_size 10MB
+                          }
+                          log_append <upload_body {http.request.body}
+                  }
+
+          {% if cpmeta_rdfstore_enable %}
+                  # rdfStore rejects public queries without the trusted client address.
+                  # An exact matcher keeps its unauthenticated internal routes private.
+                  handle /sparql {
+                          reverse_proxy {{ cpmeta_rdfstore_host }}:{{ cpmeta_rdfstore_port }} {
+                                  header_up X-Forwarded-For {remote_host}
+                                  header_up X-Request-ID {http.request.uuid}
+                          }
+                  }
+
+                  handle {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
+                                  # cpmeta logs it and returns it as the X-Request-ID response header
+                                  header_up X-Request-ID {http.request.uuid}
+                          }
+                  }
+          {% else %}
                   reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
                           # cpmeta logs it and returns it as the X-Request-ID response header
                           header_up X-Request-ID {http.request.uuid}
                   }
-          }
-
-          {{ cpmeta_virtuoso_domain }} {
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9095
+          {% endif %}
           }
 
           {{ cpauth_icos_domain }} {
@@ -138,6 +211,14 @@ all:
           }
 
           {{ cpdata_icos_domain }} {
+                  log {
+                          output file /var/log/caddy/test-data.log {
+                                  roll_size 100MiB
+                                  roll_keep 20
+                                  roll_keep_for 2160h
+                          }
+                          format json
+                  }
                   reverse_proxy {{ coreapp_httpproxy_host }}:9011
           }
 
@@ -164,3 +245,9 @@ all:
         # doi - proxy
         doi_certbot_name: doi-test
         doi_nginxsite_name: doi-test
+
+    # Both core hosts, for settings they must agree on (group_vars/core/)
+    core:
+      children:
+        core_host:
+        core_server:

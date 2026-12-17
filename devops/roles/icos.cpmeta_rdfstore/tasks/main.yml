@@ -1,0 +1,35 @@
+- import_tasks: setup.yml
+  tags: cpmeta_rdfstore_setup
+  when: cpmeta_rdfstore_enable
+
+- import_tasks: deploy.yml
+  tags: cpmeta_rdfstore_deploy
+  when:
+    - cpmeta_rdfstore_enable
+    - cpmeta_rdfstore_jar_file is defined
+
+- import_tasks: restart.yml
+  tags: cpmeta_rdfstore_restart
+  when: cpmeta_rdfstore_enable
+  vars:
+    _restart_needed: true
+
+# Needs vmagent on the host, installed by core.yml (core_vmagent_enable) or,
+# where it monitors the host as well, by prom-vmagent.yml.
+- name: Add rdfStore's JVM metrics to vmagent
+  tags: cpmeta_rdfstore_vmagent
+  when:
+    - cpmeta_rdfstore_enable
+    - cpmeta_rdfstore_jmx_exporter_enable | bool
+  import_role:
+    name: icos.jmx_exporter
+    tasks_from: vmagent.yml
+  vars:
+    jmx_exporter_name: cpmeta_rdfstore
+    jmx_exporter_port: "{{ cpmeta_rdfstore_jmx_exporter_port }}"
+    jmx_exporter_service: cpmeta-rdfstore-app
+
+# cpmeta_rdfstore_enable is false: take rdfStore off the host entirely
+- import_tasks: remove.yml
+  tags: cpmeta_rdfstore_remove
+  when: not cpmeta_rdfstore_enable

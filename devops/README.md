@@ -6,6 +6,272 @@ install software) on our different servers.
 The framework is based around Ansible for provisioning and Vagrant/VirtualBox
 for testing.
 
+## Core service monitoring
+
+Core services are monitored with the victoriametrics/Grafana stack on cdb (see
+`docs/prometheus.md`). On a core host with `cpmeta_jmx_exporter_enable: true`
+(test-fs4 and production), vmagent scrapes the
+[JMX exporter](https://github.com/prometheus/jmx_exporter) Java agent every 15
+seconds, on loopback only. The agent is loaded into cpmeta via `-javaagent` in
+its systemd unit and serves JVM and process metrics (job `cpmeta-jvm`, label
+`service="cpmeta-app"`) on `cpmeta_jmx_exporter_port`, for the "JVM" dashboard. cpmeta's own
+`/metrics` endpoint is not used. The JMX agent defaults to on where
+`core_vmagent_enable: true` makes `core.yml` install vmagent (test-fs4).
+Production's fsicos2 already gets vmagent from `prom-vmagent.yml`, so it leaves
+`core_vmagent_enable` off and sets `cpmeta_jmx_exporter_enable: true`
+instead; the `cpmeta_vmagent` tag then only adds the scrape config.
+
+cpdata works the same way with the `cpdata_*` equivalents
+(`cpdata_jmx_exporter_enable`, port `cpdata_jmx_exporter_port` (9098), job
+`cpdata-jvm`, label `service="cpdata-app"`, tags `cpdata_setup`,
+`cpdata_restart` and `cpdata_vmagent`). Both use `roles/icos.jmx_exporter`,
+which installs one agent jar in `/opt/jmx_exporter` with a config per
+service, and adds a service's scrape job to vmagent. To add another Java
+service, import it in the service's role the way `icos.cpdata` does (setup,
+systemd unit and vmagent tasks), with its own port.
+
+vmagent remote-writes the metrics to <https://prom.icos-cp.eu>.
+Each such deployment must also set `metrics_env` (e.g. `production`,
+`staging`, `test-fs4`), in `all.vars` so that both the core host and the core
+server see it. It has no default, and becomes the `env` label on every
+service's metrics and the `env` field of the logs that vector sends, which
+tells the deployments apart in the dashboards.
+Run the playbook from `devops/`:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_vmagent core.yml
+```
+
+Adding or changing the JMX agent changes cpmeta's systemd unit, so it also
+needs the setup and restart tags:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
+```
+
+In production (no `vmagent` tag, see above), check first that nothing listens
+on `cpmeta_jmx_exporter_port` (9097) on fsicos2: if the agent can't bind it,
+cpmeta doesn't start. `cpmeta_setup` alone only installs the new unit, the
+agent is loaded at the next cpmeta restart, which `cpmeta_restart` does
+(through readonly mode):
+
+```sh
+ansible-playbook -i production.inventory -t cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
+```
+
+For cpdata, check port 9098 the same way. `cpdata_restart` restarts cpdata
+directly (no readonly mode), so cpdata is briefly unavailable:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
+ansible-playbook -i production.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
+```
+
+rdfStore (`icos.cpmeta_rdfstore`, where `cpmeta_rdfstore_enable` is true)
+works the same way too: `cpmeta_rdfstore_jmx_exporter_enable`, port
+`cpmeta_rdfstore_jmx_exporter_port` (9099), job `cpmeta_rdfstore-jvm`, label
+`service="cpmeta-rdfstore-app"`, tags `cpmeta_rdfstore_setup`,
+`cpmeta_rdfstore_restart` and `cpmeta_rdfstore_vmagent`. Restarting rdfStore
+doesn't need a cpmeta restart, but SPARQL queries fail until it is up again:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t cpmeta_rdfstore_setup,cpmeta_rdfstore_restart,cpmeta_rdfstore_vmagent core.yml
+```
+
+Removing rdfStore (`cpmeta_rdfstore_enable: false`) also removes its scrape
+config from vmagent.
+
+The "SPARQL" and "Data uploads" dashboards (counts,
+error shares, rates by status class, latency percentiles, upload sizes and
+the "Recent queries" and "Recent ... uploads" tables) come from the proxy's access log
+instead, so their numbers are the proxy's
+(latency includes the proxy hop) and only cover the last 14 days. On a core
+server with `core_vector_enable: true` (fsicos4 for test-fs4, fsicos2 for
+production), vector (`roles/icos.vector`) reads the logs listed in
+`vector_caddy_logs` and sends the time, method, URI, status, duration, size
+and request ID of each request to VictoriaLogs on cdb, which keeps them for 14
+days. Client IPs and headers are not sent. These are Caddy's JSON access logs,
+or with `format: nginx` the JSON log that the cpmeta and cpdata nginx sites
+write when `cpmeta_nginx_vector_log`/`cpdata_nginx_vector_log` is true
+(production). Each inventory writes its own
+`/etc/vector/<core_caddy_name>.yaml` (`core-proxy-<metrics_env>.yaml` without
+Caddy), as several inventories share the Caddy on fsicos4:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t core_vector core.yml
+# production: add the nginx logs first, then ship them
+ansible-playbook -i production.inventory -t cpmeta_proxy,cpdata_proxy core.yml
+ansible-playbook -i production.inventory -t core_vector core.yml
+```
+
+For `/sparql` requests vector also sends the SPARQL query, as
+`sparql_query` (cut to `vector_sparql_query_max_chars`, 65536, with
+`sparql_query_truncated` set): the `query` parameter of a GET, or the body of
+a POST, which the proxy logs only for `/sparql`. nginx logs it with the
+`_vector_sparql` log_format in `roles/icos.cpmeta/templates/cpmeta.conf`;
+Caddy with `log_append <sparql_body {http.request.body}` in the cpmeta site
+of `core_caddy_conf` (test-fs4, SITES), which needs Caddy 2.11 or later
+(older versions log an empty `<sparql_body` field). The "SPARQL log"
+dashboard shows the queries, filtered by request ID or by text in the query,
+with cpmeta's log lines for the request; clicking a request ID in the "Recent
+queries" table on the "SPARQL" dashboard opens it for that request.
+Apply it with `-t cpmeta_proxy,core_vector` (production) or
+`-t core_caddy_proxy,core_vector` (test-fs4).
+
+For `POST /upload` vector sends the object's id, as `object_id` (the id in
+its landing page URL `/objects/<id>`, from the `hashSum` of the uploaded
+metadata JSON), but not the metadata itself. The proxy logs the body the
+same way as for `/sparql` (`_vector_upload` log_format in nginx,
+`log_append <upload_body {http.request.body}` in Caddy). cpdata's
+`PUT`/`POST /objects/<hash>` get the same `object_id` (from the path).
+
+The "Data uploads" dashboard starts with "Recent metadata uploads" (cpmeta's
+`POST /upload`) and "Recent object uploads" (cpdata's `PUT`/`POST
+/objects/<id>`) side by side, then has a "Metadata package" section (count,
+5xx share, p95, rate and latency of `POST /upload`) and a "Data" section
+(cpdata: bytes received per endpoint group, size and throughput of the
+uploads in the ingestion group, "Recent ETC uploads"). The "Object" column of
+the two tables at the top links to the landing page and can filter both
+tables to that object (the "Object id" variable at the top). "Recent object uploads"
+shows, per `PUT`/`POST /objects/<id>`, whether cpmeta got metadata for that
+object in the selected range. ETC uploads (`PUT /upload/etc/<md5>/<file>`)
+are listed separately, by station and file name: cpdata creates their
+metadata itself, without a `POST /upload` through the proxy, and the request
+carries the MD5 rather than the SHA-256, so they have no object id.
+
+The "Requests" dashboard shows the requests of a service (pick cpmeta or
+cpdata at the top) by kind of endpoint: count, 5xx share, median/p95/max duration and bytes received per
+group, requests per minute and p95 duration over time, and the slowest and
+most recent requests (with bytes sent and received). Vector puts each
+request into an `endpoint_group` field by method and path, following
+`vector_endpoint_groups` in `roles/icos.vector`: for cpdata downloads,
+tabular, previews, ingestion, download_stats, session, operations, web_apps;
+for cpmeta sparql, upload, landing_pages, metadata, labeling, curation,
+sitemaps, session, operations, web_apps; `other` for the rest. Update the
+rules there when the services get new routes. A service shows up on the
+dashboard once it has rules and its access log is shipped; give a new group
+a colour in the dashboard's per-group overrides. Durations are the proxy's, until
+the last byte is sent, so downloads and uploads include the transfer. The
+bytes received (`request_size`) are nginx's `$request_length` in production
+(including the request line and headers) and Caddy's `bytes_read` (the body)
+on test-fs4; both count what actually arrived, also for chunked or aborted
+uploads. On
+test-fs4 the cpdata site in `core_caddy_conf` writes the log, apply it with
+`-t core_caddy_proxy,core_vector`. Check the grouping with e.g.
+`{service="cpdata", env="test-fs4"} | stats by (endpoint_group, method) count()`
+in Explore.
+
+On a core host with `core_vector_app_enable: true` (test-fs4 and production),
+vector also sends the journal of the systemd units in `vector_journald_units`
+(cpmeta's, cpdata's and, on test-fs4, rdfStore's logs, as
+`service="cpmeta-app"`, `service="cpdata-app"` and
+`service="cpmeta-rdfstore-app"`) to VictoriaLogs, to
+`/etc/vector/core-app-<metrics_env>.yaml`. Level, logger and request ID
+are taken from the logback lines when present. Within a journal stream and
+service invocation, unprefixed lines following a logback header are appended
+to its entry, including stack traces. Records without a stream ID are sent
+individually. The "Logs" dashboard (pick the service at the top)
+shows them, filtered by the "Search" box (LogsQL filters, e.g. `level:=ERROR`).
+Clicking a time in the recent-request tables of the cpmeta SPARQL and
+metadata upload dashboards opens cpmeta's log from 30 s before the request to
+30 s after it (cpmeta doesn't log request IDs). Explore with
+the "Core services logs" datasource takes full LogsQL,
+e.g. `{service="cpmeta-app", env="test-fs4"} level:=ERROR`:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t core_vector_app core.yml
+ansible-playbook -i production.inventory -t core_vector_app core.yml
+```
+
+The cpmeta and cpdata dashboards are provisioned from
+`roles/icos.victoriametrics/files/grafana/dashboards/core-services/` into the
+"Core services" folder of <https://graf.icos-cp.eu>, using the "Core services"
+and "Core services logs" datasources. An "Environment" selector at the top of
+each dashboard picks the deployment by its `env` label or field. Install them,
+VictoriaLogs and the Caddy routes on cdb with:
+
+```sh
+ansible-playbook -i production.inventory -t prom,caddy prom-victoriametrics.yml
+```
+
+Removing a dashboard's file removes it from cdb (the "Remove obsolete core
+services dashboards" task, add the file there), but as the provider has
+`disableDeletion: true`, Grafana only stops provisioning it: delete the
+dashboard once in the Grafana UI.
+
+The Caddy on cdb only accepts metrics (`/api/*`) and logs (`/vlogs/insert/*`)
+from the IPs in its `icosip` snippet in `prom-victoriametrics.yml`, with the
+vmagent basic auth. The latency graphs don't link to the log, use the
+recent-request tables for that.
+
+## rdfStore (the RDF store of meta)
+
+The RDF4J store, its files and the SPARQL protocol endpoints are a service of their own,
+separate from `cpmeta` (the `rdfStore` sbt project in the `meta` repository). It is
+deployed by role `icos.cpmeta_rdfstore`, which `core.yml` runs on `core_host` just before
+`icos.cpmeta`, and by `rdfstore.yml` for jar deployment.
+
+This branch deploys the split codebase only: `cpmeta` always talks to a remote store and no
+longer has an embedded one, so it needs a `meta` built from the split codebase.
+
+**Deployment of meta is therefore restricted to `test-fs4` for now**, by
+`meta_permitted_inventory` in `group_vars/all/core.yml`. Moving another deployment over means
+migrating its RDF store first, and changing that setting. `cpmeta.yml` and `rdfstore.yml`
+refuse to run against a non-permitted inventory; `core.yml` skips the two meta roles and the
+meta proxy there, so the rest of core (postgis, rdflog, restheart, cpdata, cpauth, doi) can
+still be deployed as usual.
+
+rdfStore is off by default (`cpmeta_rdfstore_enable: false` in `group_vars/all/core.yml`) and
+enabled explicitly for `test-fs4` in its `group_vars/core/` (group of `core_host` and `core_server`)
+(not in the inventory file's `all: vars:`, which the playbook-level `group_vars/all` overrides).
+With it off, `core.yml` removes it from the host - service, unit
+file, user and home including the store files - and `/sparql` is proxied to `cpmeta` again.
+`cpmeta` then gets its own embedded RDF store back (`cpmeta_rdfstorage_path`, restored from
+the `rdflog` database on first start), which needs a `meta` built from before the split:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t cpmeta_rdfstore,cpmeta_setup,cpmeta_restart,core_caddy_proxy core.yml
+```
+
+```sh
+ansible-playbook -i test-fs4.inventory -t cpmeta_rdfstore_deploy -e cpmeta_rdfstore_jar_file=... rdfstore.yml
+```
+
+meta's `rdfStore` sbt project deploys through the same playbook
+(`cpDeployTarget := "cpmeta_rdfstore"`, `cpDeployPlaybook := "rdfstore.yml"`), so
+`sbt "project rdfStore" "cpDeploy to <inventory>"` does the same for the inventories listed in
+its own `cpDeployPermittedInventories`; use the ansible command above for the others.
+
+Points to keep in mind:
+
+- rdfStore owns the RDF storage directory (`cpmeta_rdfstore_rdfstorage_path`) and runs as its
+  own user; `cpmeta` has no access to it and does not create it.
+- `cpmeta` reaches rdfStore over HTTP at `cpmeta.rdfStore` (`cpmeta_rdfstore_bind_addr` and
+  `cpmeta_rdfstore_port` in `group_vars/all/core.yml`), the same address rdfStore binds to.
+  cpmeta queries rdfStore while starting up, so `cpmeta.service` is ordered after
+  `cpmeta_rdfstore.service`.
+- The public `<meta host>/sparql` is proxied straight to rdfStore, with the client address in
+  `X-Forwarded-For`, by the core Caddy site (`core_caddy_conf` in `test-fs4.inventory/core.yml`)
+  or by the nginx site (`roles/icos.cpmeta/templates/cpmeta.conf`). Everything else rdfStore
+  exposes - `/internal/sparql`, `/internal/vanilla/sparql`, `/internal/derived/*`,
+  `/admin/read-only` - is unauthenticated and must never be reachable from outside the host.
+- rdfStore's `application.conf` is built from `cpmeta_rdfstore_config_files`, like cpmeta's from
+  `cpmeta_config_files`. Its own template,
+  `roles/icos.cpmeta_rdfstore/templates/application_rdfstore.conf`, holds the paths it alone
+  uses (`cpmeta.rdfStorage.path`, `cpmeta.citations.eagerWarmUp`) and includes
+  `roles/icos.rdf_common/templates/application_shared.conf`, which holds the values it shares
+  with `cpmeta` - its address, the `rdflog` database, the DataCite credential and the ENVRI
+  hosts. Both services include that same template, so their views cannot drift. Neither service
+  includes templates from the other's role.
+- Which RDF logs get restored into which named graph, and any partial replay offsets, are derived
+  from `cpmeta.instanceServers`. An inventory that amends cpmeta's instance servers must amend
+  rdfStore's the same way: test-fs4 and staging list
+  `roles/icos.rdf_common/templates/application_staging_amendment.conf` in both config lists.
+- On a fresh (empty) storage directory, rdfStore replays every configured RDF log from the
+  `rdflog` database and then stays **read-only** on purpose. Verify the restore and run
+  `ansible-playbook -i <inv> -t cpmeta_rdfstore_restart rdfstore.yml` to get a writable,
+  indexed store.
+
 ## Deploying Drupal websites
 
 The Drupal playbook requires a `website` parameter. It can be one website short name, a list of short names, or `all`.

@@ -1,0 +1,20 @@
+[Unit]
+Description=ICOS metadata RDF store (SPARQL endpoint and RDF4J store)
+After=network.target
+
+[Service]
+Type=simple
+User={{ cpmeta_rdfstore_user }}
+{% if cpmeta_rdfstore_jmx_exporter_enable | bool %}
+ExecStart={{ java_path }} {{ cpmeta_rdfstore_java_opts }} {{ jmx_exporter_javaagent }} -jar cpmeta_rdfstore.jar
+{% else %}
+ExecStart={{ java_path }} {{ cpmeta_rdfstore_java_opts }} -jar cpmeta_rdfstore.jar
+{% endif %}
+Restart=always
+RestartSec=30
+WorkingDirectory={{ cpmeta_rdfstore_home }}
+# The store needs time to flush and close LMDB cleanly on shutdown
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

@@ -17,6 +17,22 @@
         caddy_conf: "{{ core_caddy_conf }}"
       when: core_proxy | default('nginx') == 'caddy'
 
+    # Access logs are sent to VictoriaLogs on cdb for the "Core services"
+    # dashboards in Grafana.
+    - name: Ship core access logs with vector
+      tags:
+        - vector
+        - core_vector
+      import_role:
+        name: icos.vector
+      vars:
+        # Kept as core_caddy_name where it exists (the file name on fsicos4).
+        vector_name: "{{ core_caddy_name | default('core-proxy-' ~ metrics_env) }}"
+        # Shipped by the core_host play below (production has fsicos2 in both
+        # groups).
+        vector_journald_units: []
+      when: core_vector_enable | default(false)
+
     - name: Setup cpmeta proxy
       tags:
         - proxy
@@ -24,7 +40,9 @@
       import_role:
         name: icos.cpmeta
         tasks_from: proxy.yml
-      when: core_proxy | default('nginx') == 'nginx'
+      when:
+        - core_proxy | default('nginx') == 'nginx'
+        - meta_deploy_permitted
 
     - name: Setup cpdata proxy
       tags:
@@ -94,14 +112,37 @@
       tags: postgis
 
     - role: icos.restheart
+    # Metrics are scraped by vmagent and sent to victoriametrics on cdb.
+    - role: icos.vmagent
+      tags: vmagent
+      when: core_vmagent_enable | default(False)
+    # The journal of the applications (vector_journald_units) is sent to
+    # VictoriaLogs on cdb, where it can be searched in Grafana.
+    - role: icos.vector
+      tags:
+        - vector
+        - core_vector_app
+      vars:
+        vector_name: "core-app-{{ metrics_env }}"
+        # Shipped by the core_server play above.
+        vector_caddy_logs: []
+      when: core_vector_app_enable | default(False)
+    # rdfStore owns the RDF4J store and must be up before cpmeta, which queries it while
+    # starting up.
+    # Both are skipped outside meta_permitted_inventory (group_vars/all/core.yml).
+    - role: icos.cpmeta_rdfstore
+      tags: cpmeta_rdfstore
+      when: meta_deploy_permitted
     - role: icos.cpmeta
+      when: meta_deploy_permitted
     - role: icos.cpdata
     - role: icos.cpauth
       when: cpauth_envries is defined
     - role : icos.doi
+    # Installed when virtuoso_enable is true, removed when it is explicitly false
     - role: icos.virtuoso
       tags: virtuoso
-      when: virtuoso_enable | default(False)
+      when: virtuoso_enable is defined
 
 
 # After this playbook has ran, deploy the jar-files of cpmeta, cpdata and (if needed) cpauth and doi using sbt
