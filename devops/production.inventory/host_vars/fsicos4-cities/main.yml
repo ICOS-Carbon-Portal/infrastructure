@@ -1,0 +1,6 @@
+core_vm_label: Cities
+
+# The mountpoint is cpdata_filestorage_target in cities.inventory.
+core_vm_data:
+  - dataset: tank/citiesDataAppStorage
+    mountpoint: /data/dataAppStorage

@@ -60,7 +60,7 @@ all:
 
       vars:
         # Services bind to all VM interfaces because the reverse proxy runs on the fsicos4 host.
-        # vm-fsicos4-sites.yml firewalls them.
+        # vm-fsicos4-core.yml firewalls them.
         coreapp_bind_addr: 0.0.0.0
         restheart_bind_host: 0.0.0.0
 

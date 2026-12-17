@@ -1,0 +1,38 @@
+# Base system of a core services VM (cpmeta, cpdata, ...) on a Proxmox host.
+# The applications are deployed with the VM's own inventory; Caddy on the
+# hypervisor is their reverse proxy.
+
+# Used in descriptions and markers, e.g. "SITES".
+core_vm_label: "{{ inventory_hostname }}"
+
+# The Proxmox host: runs Caddy and serves the data over NFS.
+core_vm_hypervisor: fsicos4
+core_vm_hypervisor_ip: 10.10.10.1
+
+# Docker-published ports that are also open over nebula (rdflog for its
+# replicas). Everything else is open to the hypervisor only.
+core_vm_nebula_ports: []
+
+# ZFS datasets on the hypervisor, mounted in the VM over NFS:
+#   - dataset: tank/citiesDataAppStorage   # exported at /<dataset>
+#     mountpoint: /data/dataAppStorage
+#     readonly: false
+#     overlay: false
+# A read-write dataset belongs to this VM: it is created and given to the
+# VM's cpdata user. A read-only one belongs to another VM and is only mounted.
+#
+# overlay (read-only datasets): the dataset is mounted read-only under
+# core_vm_overlay_lower and an overlay at the mountpoint takes the writes,
+# on the VM's own disk under core_vm_overlay_dir. Staging and test copies
+# see the production files without changing them. To start over, stop
+# cpdata and empty <core_vm_overlay_dir>/<name>/upper (name: the mountpoint
+# with "-" for "/").
+core_vm_data: []
+core_vm_overlay_lower: /srv/ro
+core_vm_overlay_dir: /srv/overlay
+
+# cpdata's uid. Overlay writes need the uid of the data files' owner.
+# core_vm_cpdata_uid: 1025
+
+# Marker of the VM's block in the hypervisor's /etc/exports.
+core_vm_export_marker: "{{ core_vm_label }} data ({{ inventory_hostname }})"

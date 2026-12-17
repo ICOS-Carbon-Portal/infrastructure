@@ -1,0 +1,11 @@
+core_vm_label: SITES staging
+
+# cpdata's uid on the SITES VM, the owner of the data files.
+core_vm_cpdata_uid: 1003
+
+# The mountpoint is cpdata_filestorage_target in sites-staging.inventory.
+core_vm_data:
+  - dataset: tank/sitesDataAppStorage
+    mountpoint: /disk/data/dataAppStorage
+    readonly: true
+    overlay: true

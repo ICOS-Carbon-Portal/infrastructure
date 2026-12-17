@@ -1,0 +1,11 @@
+core_vm_label: ICOS staging
+
+# The owner of the ICOS data files, so that the overlay can write next to them.
+core_vm_cpdata_uid: 1025
+
+# The mountpoint is cpdata_filestorage_target in staging.inventory.
+core_vm_data:
+  - dataset: tank/dataAppStorage
+    mountpoint: /data/dataAppStorage
+    readonly: true
+    overlay: true
