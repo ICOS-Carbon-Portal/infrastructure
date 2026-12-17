@@ -1,0 +1,206 @@
+all:
+  vars:
+    fsicos4_ip: 130.235.92.135
+
+    # ICOS core VM on fsicos4, to replace the core services on fsicos2.
+    #
+    # icos_next: a test copy under *.next.icos-cp.eu (DNS: *.next.icos-cp.eu
+    # points to fsicos4), see templates/application_icos_next_amendment.conf.
+    # It reads the ICOS data files read-only, with an overlay for its own
+    # writes (production.inventory/host_vars/fsicos4-icos).
+    # The object URIs stay https://meta.icos-cp.eu/... either way.
+    icos_next: true
+    icos_domain: "{{ 'next.icos-cp.eu' if icos_next else 'icos-cp.eu' }}"
+
+    cpauth_icos_domain: "cpauth.{{ icos_domain }}"
+    cpmeta_icos_domain: "meta.{{ icos_domain }}"
+    cpdata_icos_domain: "data.{{ icos_domain }}"
+    restheart_icos_domain: "restheart.{{ icos_domain }}"
+
+    # cityauth is served by this cpauth; it reads the Cities user data from
+    # the Cities VM (cities.inventory).
+    cpauth_cities_domain: "cityauth.{{ icos_domain }}"
+    restheart_cities_domain: "cityrestheart.{{ icos_domain }}"
+
+    cpauth_domains:
+      - "{{ cpauth_icos_domain }}"
+      - "{{ cpauth_cities_domain }}"
+
+    cpmeta_domains:
+      - "{{ cpmeta_icos_domain }}"
+
+    cpdata_domains:
+      - "{{ cpdata_icos_domain }}"
+
+    doi_domains:
+      - "doi.{{ icos_domain }}"
+
+    postgis_dbs:
+      - "{{ postgis_icos_db_name }}"
+
+    restheart_dbs:
+      - "{{ restheart_icos_db_name }}"
+
+    showUnderConstruction: "false"
+    showCarbonBadge: "true"
+
+  children:
+    core_host:
+      hosts:
+        # fsicos4-icos in production.inventory.
+        icos:
+          ansible_host: fsicos4.icos-cp.eu
+          ansible_port: 60627
+          ansible_user: jonathan
+          ansible_become: true
+
+      vars:
+        # Services bind to all VM interfaces because the reverse proxy runs on the fsicos4 host.
+        # vm-fsicos4-core.yml firewalls them.
+        coreapp_bind_addr: 0.0.0.0
+        restheart_bind_host: 0.0.0.0
+
+        # Deploy checks ask the services directly, not the public names.
+        coreapp_check_local: true
+
+        icos_next_config: "{{ ['application_icos_next_amendment.conf'] if icos_next else [] }}"
+
+        # No backups from the test copy. Repo names of their own: the
+        # production.inventory ones are fsicos2's.
+        cpmeta_bbclient_name: icos-meta
+        rdflog_bbclient_name: icos-rdflog
+        postgis_bbclient_name: icos-postgis
+        restheart_bbclient_name: icos-restheart
+        cpauth_bbclient_name: icos-auth
+        cpmeta_backup_enable: false
+        rdflog_backup_enable: false
+        postgis_backup_enable: false
+        restheart_backup_enable: false
+        cpauth_backup_enable: false
+
+        # cpmeta - application
+        cpmeta_filestorage_target: /data/metaAppStorage
+        cpmeta_config_files: "{{ ['application_production.conf', 'application_production_sensitive.conf'] + icos_next_config }}"
+
+        rdflog_postgres_version: 15
+
+        # cpdata - application
+        cpdata_filestorage_target: /data/dataAppStorage
+        cpdata_netcdf_preview_folder: /data/netcdfPreviews
+        cpdata_b2safe_dry_run: "{{ icos_next }}"
+        cpdata_config_files: "{{ ['application_production.conf'] + icos_next_config }}"
+
+        # cpauth - application
+        # The vault's OAuth clients include the ENVRI-ID one, which only the
+        # cpauth branch jonathans/envri-id-integration knows; cpauth master
+        # refuses to start with it.
+        cpauth_oauth_conf: "{{ vault_cpauth_oauth_conf | regex_replace('(?s)\\s*envriId\\s*\\{[^}]*\\}', '') }}"
+        cpauth_config_files: "{{ ['application_production.conf'] + icos_next_config }}"
+
+        postgis_db_port: 5438
+        postgis_hostname: 127.0.0.1
+
+        cpauth_envries:
+          - name: ICOS
+            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_icos_db_name }}"
+          - name: ICOSCities
+            restheart_url: "https://{{ restheart_cities_domain }}/{{ restheart_cities_db_name }}"
+            restheart_username: "{{ city_restheart_basic_auth.username }}"
+            restheart_password: "{{ city_restheart_basic_auth.password }}"
+
+        data_envries:
+          - name: ICOS
+            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_icos_db_name }}"
+            postgis_db_name: "{{ postgis_icos_db_name }}"
+
+    core_server:
+      hosts:
+        fsicos4:
+
+      vars:
+        core_proxy: caddy
+        # fsicos4-icos's vm_ip in production.inventory.
+        coreapp_httpproxy_host: 10.10.10.27
+        coreapp_host_ip: "{{ fsicos4_ip }}"
+
+        core_caddy_name: core-icos-fs4
+        # The services read the whole X-Forwarded-For / X-Real-IP value as
+        # one address, so both are set to {client_ip} instead of appended to.
+        core_caddy_conf: |
+          # Access logs, one file per service.
+          (icos_log) {
+                  log {
+                          output file /var/log/caddy/icos-{args[0]}.log {
+                                  roll_size 100MiB
+                                  roll_keep 20
+                                  roll_keep_for 2160h
+                          }
+                          format json
+                  }
+          }
+
+          (icos_client_ip) {
+                  header_up X-Forwarded-For {client_ip}
+                  header_up X-Real-IP {client_ip}
+          }
+
+          {% if icos_next %}
+          (icos_next) {
+                  header X-Robots-Tag "noindex, nofollow"
+          }
+          {% endif %}
+
+          {{ cpmeta_domains | join(' ') }} {
+                  {{ 'import icos_next' if icos_next else '' }}
+                  import icos_log meta
+                  request_body {
+                          max_size 60MB
+                  }
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpmeta_port }} {
+                          import icos_client_ip
+                  }
+          }
+
+          {{ cpdata_domains | join(' ') }} {
+                  {{ 'import icos_next' if icos_next else '' }}
+                  import icos_log data
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpdata_port }} {
+                          import icos_client_ip
+                  }
+          }
+
+          {{ cpauth_domains | join(' ') }} {
+                  {{ 'import icos_next' if icos_next else '' }}
+                  import icos_log auth
+                  # Only for the services themselves.
+                  @downloads_log {
+                          path /logs/downloads*
+                          not remote_ip 127.0.0.1 {{ coreapp_host_ip }} {{ coreapp_httpproxy_host }}
+                  }
+                  respond @downloads_log 403
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpauth_port }} {
+                          import icos_client_ip
+                  }
+          }
+
+          {{ doi_domains | first }} {
+                  {{ 'import icos_next' if icos_next else '' }}
+                  import icos_log doi
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ doi_port }}
+          }
+
+          # Only the stats aggregations are public.
+          {{ restheart_icos_domain }} {
+                  {{ 'import icos_next' if icos_next else '' }}
+                  import icos_log restheart
+                  @aggrs {
+                          method GET HEAD
+                          path /{{ restheart_icos_db_name }}/portaluse/_aggrs*
+                  }
+                  handle @aggrs {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:{{ restheart_bind_port }}
+                  }
+                  handle {
+                          respond 403
+                  }
+          }
