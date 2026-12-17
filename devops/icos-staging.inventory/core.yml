@@ -49,7 +49,7 @@ all:
     core_host:
       hosts:
         # fsicos4-icos-staging in production.inventory.
-        staging:
+        icos-staging:
           ansible_host: fsicos4.icos-cp.eu
           ansible_port: 60628
           ansible_user: jonathan

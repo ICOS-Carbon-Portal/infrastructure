@@ -4,7 +4,7 @@ all:
 
     # SITES staging VM on fsicos4, under *.staging.fieldsites.se (DNS:
     # *.staging.fieldsites.se points to fsicos4). Secrets shared with
-    # staging.inventory.
+    # icos-staging.inventory.
     #
     # It reads the production SITES data files read-only, with an overlay for
     # its own writes (production.inventory/host_vars/fsicos4-sites-staging);
