@@ -1,5 +1,0 @@
-ansible_port: 60565
-
-bbclient_remotes:
-  - cdb
-#  - fsicos2
