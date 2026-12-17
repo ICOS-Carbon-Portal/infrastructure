@@ -14,10 +14,21 @@
     mode: "0700"
     recurse: yes
 
+- name: Install the JMX exporter Java agent
+  when: cpmeta_rdfstore_jmx_exporter_enable | bool
+  import_role:
+    name: icos.jmx_exporter
+  vars:
+    jmx_exporter_name: cpmeta_rdfstore
+    jmx_exporter_port: "{{ cpmeta_rdfstore_jmx_exporter_port }}"
+
 - name: Add systemd service
   template:
     src: cpmeta_rdfstore.service
     dest: /etc/systemd/system/cpmeta_rdfstore.service
+  vars:
+    jmx_exporter_name: cpmeta_rdfstore
+    jmx_exporter_port: "{{ cpmeta_rdfstore_jmx_exporter_port }}"
   register: _service
 
 - name: Restart systemd service daemon
