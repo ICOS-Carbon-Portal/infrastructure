@@ -67,9 +67,9 @@ ansible-playbook -i test-fs4.inventory -t cpdata_setup,cpdata_restart,cpdata_vma
 ansible-playbook -i production.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 
-The "SPARQL" and "Metadata upload" dashboards (counts,
-error shares, rates by status class, latency percentiles and the "Recent
-queries" and "Recent uploads" tables) come from the proxy's access log
+The "SPARQL" and "Data uploads" dashboards (counts,
+error shares, rates by status class, latency percentiles, upload sizes and
+the "Recent queries" and "Recent ... uploads" tables) come from the proxy's access log
 instead, so their numbers are the proxy's
 (latency includes the proxy hop) and only cover the last 14 days. On a core
 server with `core_vector_enable: true` (fsicos4 for test-fs4, fsicos2 for
@@ -104,12 +104,30 @@ queries" table on the "SPARQL" dashboard opens it for that request.
 Apply it with `-t cpmeta_proxy,core_vector` (production) or
 `-t core_caddy_proxy,core_vector` (test-fs4).
 
+For `POST /upload` vector sends the object's id, as `object_id` (the id in
+its landing page URL `/objects/<id>`, from the `hashSum` of the uploaded
+metadata JSON), but not the metadata itself. The proxy logs the body the
+same way as for `/sparql` (`_vector_upload` log_format in nginx,
+`log_append <upload_body {http.request.body}` in Caddy). cpdata's
+`PUT`/`POST /objects/<hash>` get the same `object_id` (from the path).
+
+The "Data uploads" dashboard has a "Metadata package" section (cpmeta's
+`POST /upload`: rate, latency, count, 5xx share, "Recent metadata uploads")
+and a "Data" section (cpdata: bytes received per endpoint group, size and
+throughput of the uploads in the ingestion group, "Recent object uploads",
+"Recent ETC uploads"). The "Object" column of "Recent metadata uploads" and
+"Recent object uploads" links to the landing page and can filter both tables
+to that object (the "Object id" variable at the top). "Recent object uploads"
+shows, per `PUT`/`POST /objects/<id>`, whether cpmeta got metadata for that
+object in the selected range. ETC uploads (`PUT /upload/etc/<md5>/<file>`)
+are listed separately, by station and file name: cpdata creates their
+metadata itself, without a `POST /upload` through the proxy, and the request
+carries the MD5 rather than the SHA-256, so they have no object id.
+
 The "Requests" dashboard shows the requests of a service (pick cpmeta or
 cpdata at the top) by kind of endpoint: count, 5xx share, median/p95/max duration and bytes received per
 group, requests per minute and p95 duration over time, and the slowest and
-most recent requests (with bytes sent and received). The "cpdata"
-dashboard shows the bytes received per group and the size and
-throughput of the uploads in cpdata's ingestion group. Vector puts each
+most recent requests (with bytes sent and received). Vector puts each
 request into an `endpoint_group` field by method and path, following
 `vector_endpoint_groups` in `roles/icos.vector`: for cpdata downloads,
 tabular, previews, ingestion, download_stats, session, operations, web_apps;
@@ -159,6 +177,11 @@ VictoriaLogs and the Caddy routes on cdb with:
 ```sh
 ansible-playbook -i production.inventory -t prom,caddy prom-victoriametrics.yml
 ```
+
+Removing a dashboard's file removes it from cdb (the "Remove obsolete core
+services dashboards" task, add the file there), but as the provider has
+`disableDeletion: true`, Grafana only stops provisioning it: delete the
+dashboard once in the Grafana UI.
 
 The Caddy on cdb only accepts metrics (`/api/*`) and logs (`/vlogs/insert/*`)
 from the IPs in its `icosip` snippet in `prom-victoriametrics.yml`, with the
