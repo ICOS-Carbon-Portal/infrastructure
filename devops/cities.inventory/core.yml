@@ -1,14 +1,24 @@
 all:
   vars:
-    cpmeta_cities_domain: citymeta.icos-cp.eu
+    fsicos4_ip: 130.235.92.135
+
+    # ICOS Cities core VM on fsicos4. Logins go through cityauth.icos-cp.eu,
+    # served by the ICOS cpauth (production.inventory), which reads the
+    # cities restheart through cityrestheart.icos-cp.eu.
+    #
+    # cities_next: a test copy under *.next.icos-cp.eu, see
+    # templates/application_cities_next_amendment.conf.
+    cities_next: true
+    cities_domain: "{{ 'next.icos-cp.eu' if cities_next else 'icos-cp.eu' }}"
+
+    # Production cpauth, also for the test copy.
     cpauth_cities_domain: cityauth.icos-cp.eu
-    cpdata_cities_domain: citydata.icos-cp.eu
-    cities_lxd_ip: 10.189.225.41
+    cpmeta_cities_domain: "citymeta.{{ cities_domain }}"
+    cpdata_cities_domain: "citydata.{{ cities_domain }}"
+    cities_restheart_domain: "cityrestheart.{{ cities_domain }}"
+    # The identifiers keep the production host on the test copy: the item
+    # prefixes in cpmeta's ENVRI config don't follow the host names.
 
-    rdflog_postgres_version: 15
-
-    # # the domains are needed both for the host (to find the buildInfo url) and
-    # # for the server (to set up proxy)
     cpmeta_domains:
       - "{{ cpmeta_cities_domain }}"
 
@@ -20,51 +30,75 @@ all:
 
     restheart_dbs:
       - "{{ restheart_cities_db_name }}"
-    
-    # Borg backup
-    cpmeta_bbclient_name: citymeta
-    restheart_bbclient_name: cityrestheart
-    postgis_bbclient_name: citypostgis
-    rdflog_bbclient_name: cityrdflog
-
-    #Fast data storage (including RDF db)
-    cities_datafast_path: /data_fast
-    cpmeta_rdfstorage_path: "{{ cities_datafast_path }}/rdfStorage"
 
     showUnderConstruction: "false"
     showCarbonBadge: "true"
 
   children:
+    # Backup servers (bbclient_remotes); only delegated to.
+    bbservers:
+      vars:
+        ansible_user: root
+        bbserver_host: "{{ inventory_hostname_short }}.nebula"
+        bbserver_user: bbserver
+      hosts:
+        icos1:
+          ansible_port: 60022
+          bbserver_port: 60022
+          bbserver_home: /pool/bbserver
+        cdb:
+          ansible_port: 22
+          bbserver_port: 22
+          bbserver_home: /disk/data/bbserver
+
     core_host:
       hosts:
+        # fsicos4-cities in production.inventory.
         cities:
+          ansible_host: fsicos4.icos-cp.eu
+          ansible_port: 60626
+          ansible_user: jonathan
+          ansible_become: true
 
       vars:
-        # when running in an lxd VM, bind to 0.0.0.0 so that services are reachable from the host
+        # Services bind to all VM interfaces because the reverse proxy runs on the fsicos4 host.
+        # vm-fsicos4-core.yml firewalls them.
         coreapp_bind_addr: 0.0.0.0
         restheart_bind_host: 0.0.0.0
 
-        restheart_backup_enable: true
-        rdflog_backup_enable: true
-        rdflog_postgres_version: 15
+        # Deploy checks ask the services directly, not the public names.
+        coreapp_check_local: true
+
+        cities_next_config: "{{ ['application_cities_next_amendment.conf'] if cities_next else [] }}"
+
+        # Repo names of their own; the city* repos on cdb are the old
+        # container's. No backups from the test copy.
+        cities_backup_enable: "{{ not cities_next }}"
+        bbclient_remotes:
+          - icos1
+          - cdb
+        cpmeta_bbclient_name: cities-meta
+        rdflog_bbclient_name: cities-rdflog
+        postgis_bbclient_name: cities-postgis
+        restheart_bbclient_name: cities-restheart
+        restheart_backup_enable: "{{ cities_backup_enable }}"
 
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"
-        cpmeta_backup_enable: true
-        cpmeta_config_files:
-          - application_production.conf
-          - application_cities_amendment.conf
-          - application_cities_sensitive.conf
+        cpmeta_backup_enable: "{{ cities_backup_enable }}"
+        cpmeta_config_files: "{{ ['application_production.conf', 'application_cities_amendment.conf', 'application_cities_sensitive.conf'] + cities_next_config }}"
+
+        rdflog_backup_enable: "{{ cities_backup_enable }}"
+        rdflog_postgres_version: 15
 
         # cpdata - application
         cpdata_filestorage_target: /data/dataAppStorage/
-        cpdata_b2safe_dry_run: false
-        cpdata_config_files:
-          - application_production.conf
+        cpdata_b2safe_dry_run: "{{ cities_next }}"
+        cpdata_config_files: "{{ ['application_production.conf'] + cities_next_config }}"
 
         postgis_db_port: 5438
         postgis_hostname: 127.0.0.1
-        postgis_backup_enable: true
+        postgis_backup_enable: "{{ cities_backup_enable }}"
 
         data_envries:
           - name: ICOSCities
@@ -73,26 +107,65 @@ all:
 
     core_server:
       hosts:
-        fsicos2:
+        fsicos4:
 
       vars:
-        coreapp_httpproxy_host: cities.lxd
-        coreapp_host_ip: "{{ cities_lxd_ip }}"
+        core_proxy: caddy
+        # fsicos4-cities' vm_ip in production.inventory.
+        coreapp_httpproxy_host: 10.10.10.26
+        coreapp_host_ip: "{{ fsicos4_ip }}"
 
-        # cpmeta - proxy
-        cpmeta_nginxsite_name: cpmeta-cities
-        cpmeta_log_environment: cities
-        cpmeta_certbot_name: cpmeta-cities
+        core_caddy_name: core-cities-fs4
+        # The services read the whole X-Forwarded-For / X-Real-IP value as
+        # one address, so both are set to {client_ip} instead of appended to.
+        core_caddy_conf: |
+          # Access logs, one file per service.
+          (cities_log) {
+                  log {
+                          output file /var/log/caddy/cities-{args[0]}.log {
+                                  roll_size 100MiB
+                                  roll_keep 20
+                                  roll_keep_for 2160h
+                          }
+                          format json
+                  }
+          }
 
-        # cpdata - proxy
-        cpdata_certbot_name: cpdata-cities
-        cpdata_nginxsite_name: cpdata-cities
+          (cities_client_ip) {
+                  header_up X-Forwarded-For {client_ip}
+                  header_up X-Real-IP {client_ip}
+          }
 
-        # restheart - proxy
-        restheart_host: cities.lxd
-        restheart_nginxsite_name: restheart-cities
-        restheart_certbot_name: restheart-cities
-        restheart_basic_auth: "{{ city_restheart_basic_auth }}"
+          {% if cities_next %}
+          (cities_next) {
+                  header X-Robots-Tag "noindex, nofollow"
+          }
+          {% endif %}
 
-        restheart_domains:
-          - "{{ restheart_cities_domain }}"
+          {{ cpmeta_domains | join(' ') }} {
+                  {{ 'import cities_next' if cities_next else '' }}
+                  import cities_log meta
+                  request_body {
+                          max_size 60MB
+                  }
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpmeta_port }} {
+                          import cities_client_ip
+                  }
+          }
+
+          {{ cpdata_domains | join(' ') }} {
+                  {{ 'import cities_next' if cities_next else '' }}
+                  import cities_log data
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpdata_port }} {
+                          import cities_client_ip
+                  }
+          }
+
+          # The ICOS cpauth reads the cities user data here.
+          {{ cities_restheart_domain }} {
+                  import cities_log restheart
+                  basicauth {
+                          {{ city_restheart_basic_auth.username }} {{ city_restheart_basic_auth.password | password_hash('bcrypt', vault_bcrypt_salt) }}
+                  }
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ restheart_bind_port }}
+          }
