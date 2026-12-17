@@ -1273,6 +1273,455 @@
       }
     },
     {
+      "id": 22,
+      "type": "row",
+      "title": "Requests by purpose",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [],
+      "description": "The requests to rdfStore by what cpmeta made them for, which cpmeta guesses from the classes of the code making them (PurposeRules in meta's SparqlClientStats): metaflow, landingPage (landing pages and other linked data, schema.org, DTO downloads), upload, doi, labeling, metadataEntry, sitemap, static, admin and ingestion. other is everything none of the rules matched. Only from meta builds with the RdfStoreSparqlPurpose MBeans."
+    },
+    {
+      "id": 23,
+      "type": "table",
+      "title": "By purpose",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 10,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "description": "Requests to rdfStore per purpose in the selected range, for the selected endpoints: count and share of all requests, failed ones (red), mean time until the response headers, and share of the total request time (how much of rdfStore's time the purpose took).",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum by (purpose) (increase(cpmeta_rdfstore_client_purpose_requests_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__range]))",
+          "instant": true,
+          "format": "table",
+          "legendFormat": ""
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum by (purpose) (increase(cpmeta_rdfstore_client_purpose_requests_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__range])) / scalar(sum(increase(cpmeta_rdfstore_client_purpose_requests_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__range])))",
+          "instant": true,
+          "format": "table",
+          "legendFormat": ""
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum by (purpose) (increase(cpmeta_rdfstore_client_purpose_failed_requests_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__range]))",
+          "instant": true,
+          "format": "table",
+          "legendFormat": ""
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum by (purpose) (increase(cpmeta_rdfstore_client_purpose_request_seconds_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__range])) / sum by (purpose) (increase(cpmeta_rdfstore_client_purpose_requests_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__range]))",
+          "instant": true,
+          "format": "table",
+          "legendFormat": ""
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum by (purpose) (increase(cpmeta_rdfstore_client_purpose_request_seconds_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__range])) / scalar(sum(increase(cpmeta_rdfstore_client_purpose_request_seconds_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__range])))",
+          "instant": true,
+          "format": "table",
+          "legendFormat": ""
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "purpose": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4,
+              "Value #E": 5
+            },
+            "renameByName": {
+              "purpose": "Purpose",
+              "Value #A": "Requests",
+              "Value #B": "Share",
+              "Value #C": "Failed",
+              "Value #D": "Mean time",
+              "Value #E": "Time share"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "–",
+          "decimals": 0,
+          "custom": {
+            "align": "auto"
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "nan",
+                "result": {
+                  "text": "–",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Mean time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Requests by purpose",
+      "description": "Requests per second from cpmeta to rdfStore by purpose, stacked, for the selected endpoints.",
+      "gridPos": {
+        "x": 10,
+        "y": 21,
+        "w": 7,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum by (purpose) (rate(cpmeta_rdfstore_client_purpose_requests_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__rate_interval]))",
+          "legendFormat": "{{purpose}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 40,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "left",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Request time by purpose",
+      "description": "Seconds per second that cpmeta's requests spent waiting for rdfStore, by purpose, stacked: the mean number of requests in flight, i.e. how busy each purpose keeps rdfStore.",
+      "gridPos": {
+        "x": 17,
+        "y": 21,
+        "w": 7,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum by (purpose) (rate(cpmeta_rdfstore_client_purpose_request_seconds_total{env=\"$env\",endpoint=~\"$endpoint\"}[$__rate_interval]))",
+          "legendFormat": "{{purpose}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 40,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "left",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "other"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "id": 20,
       "type": "row",
       "title": "Logged rdfStore errors",
@@ -1280,7 +1729,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 30,
         "w": 24,
         "h": 1
       },
@@ -1293,7 +1742,7 @@
       "description": "The 200 newest lines in cpmeta's log in the selected range about requests to rdfStore that failed (cpmeta's log is kept for 14 days). Kind: connection (rdfStore did not answer: refused, reset, timed out), connection (retried) (a connection failed and the request was retried, which may have worked), invalid response (rdfStore answered, but cpmeta could not parse the result, which the Failed numbers above do not count), HTTP status (rdfStore answered a non-SPARQL request with an error), error (other RDF4J errors). Not every failed request is logged: many end as an error response to cpmeta's client (and Sentry) without a log line, so the Failed numbers above are the complete count. Message is the first line of the log entry, Cause its root cause; click them for the whole text, or the time for cpmeta's log around it.",
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 31,
         "w": 24,
         "h": 9
       },
@@ -1501,7 +1950,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 40,
         "w": 24,
         "h": 1
       },
@@ -1514,7 +1963,7 @@
       "description": "The 100 newest log lines of metaflow runs in cpmeta in the selected range (cpmeta's log is kept for 14 days). Each run of a source (ATC, ETC, OTC, Paris, Zurich, Munich) of a flow (ICOS or ICOSCities) reads the current station metadata from rdfStore, which makes most of the requests above. Newer meta builds log a started line, and every run ends with one line: applied (with its number of RDF changes) or failed (the diff could not be calculated, or the changes could not be applied; Details has the error, click it for all). The end line has how long the run took and how many requests to rdfStore it made (and how many of them failed), also when runs overlap (newer builds only). A problems line before the end lists what was wrong in the source's metadata (Details shows the first); those parts were left out of the changes. Click the time for cpmeta's log during the run.",
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 41,
         "w": 24,
         "h": 10
       },
@@ -1838,7 +2287,7 @@
       "description": "Metaflow runs per source in the selected range (ATC of both flows together): runs applied, their RDF changes, the requests to rdfStore and the longest run of all runs, applied or failed (both only from newer meta builds), runs that reported problems in the source's metadata (orange) and failed runs (red).",
       "gridPos": {
         "x": 0,
-        "y": 41,
+        "y": 51,
         "w": 10,
         "h": 9
       },
@@ -2080,7 +2529,7 @@
       "description": "Requests to rdfStore made by each metaflow run, applied or failed, at the time it ended, by source (log scale). From newer meta builds only, which log them.",
       "gridPos": {
         "x": 10,
-        "y": 41,
+        "y": 51,
         "w": 7,
         "h": 9
       },
@@ -2234,7 +2683,7 @@
       "description": "How long each metaflow run took, applied or failed, at the time it ended, by source (log scale). From newer meta builds only, which log it.",
       "gridPos": {
         "x": 17,
-        "y": 41,
+        "y": 51,
         "w": 7,
         "h": 9
       },
@@ -2389,7 +2838,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 50,
+        "y": 60,
         "w": 24,
         "h": 1
       },
@@ -2402,7 +2851,7 @@
       "description": "CPU use of cpmeta and rdfStore, in cores (1 = one core fully busy).",
       "gridPos": {
         "x": 0,
-        "y": 51,
+        "y": 61,
         "w": 8,
         "h": 8
       },
@@ -2511,7 +2960,7 @@
       "description": "JVM heap in use as a share of the maximum heap size (-Xmx), of cpmeta and rdfStore. It drops at each garbage collection; a floor that keeps rising towards 100 % means the heap is running out.",
       "gridPos": {
         "x": 8,
-        "y": 51,
+        "y": 61,
         "w": 8,
         "h": 8
       },
@@ -2620,7 +3069,7 @@
       "description": "Share of wall-clock time cpmeta and rdfStore spend in garbage collection, all collectors together. Long GC pauses in rdfStore show up as slow requests from cpmeta.",
       "gridPos": {
         "x": 16,
-        "y": 51,
+        "y": 61,
         "w": 8,
         "h": 8
       },

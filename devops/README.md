@@ -100,7 +100,16 @@ response headers arrive, without streaming the result. The "cpmeta →
 rdfStore" dashboard shows them, with the CPU, heap and GC of both services.
 cpmeta's other calls to rdfStore (derived metadata, DOI cache, read-only
 mode) are not counted. A cpmeta built without the MBean exports none of
-these. Each metaflow run also logs, at its end, how long it took and how many
+these. The same counts by purpose are
+`cpmeta_rdfstore_client_purpose_requests_total`,
+`cpmeta_rdfstore_client_purpose_failed_requests_total` and
+`cpmeta_rdfstore_client_purpose_request_seconds_total`, with `endpoint` and
+`purpose` labels (MBeans `type=RdfStoreSparqlPurpose,client=<endpoint>,purpose=<purpose>`),
+shown in the dashboard's "Requests by purpose" row. meta guesses the purpose
+from the classes of the code on the calling thread's stack (`PurposeRules` in
+`SparqlClientStats`: `metaflow`, `landingPage`, `upload`, `doi`, `labeling`,
+`metadataEntry`, `sitemap`, `static`, `admin`, `ingestion`), and counts the
+rest as `other`; a big `other` means more rules are needed there. Each metaflow run also logs, at its end, how long it took and how many
 requests to rdfStore it made, e.g. `Calculated and applied ETC
 station-metadata diff (127 RDF changes) in 638.2 s with 1130045 rdfStore
 requests (0 failed) for ICOS`, also when runs overlap. The agent rereads its config when it changes, so applying a change
