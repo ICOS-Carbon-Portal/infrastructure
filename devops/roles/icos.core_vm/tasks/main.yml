@@ -5,6 +5,7 @@
   tags: firewall
   copy:
     dest: /etc/icos-app-firewall.nft
+    validate: /usr/sbin/nft -c -f %s
     content: |
       table inet icos_apps
       delete table inet icos_apps
@@ -17,8 +18,6 @@
               meta l4proto { icmp, ipv6-icmp } accept
               tcp dport 22 accept
               ip saddr {{ core_vm_hypervisor_ip }} accept
-              # Containers may reach the host.
-              iifname { "docker0", "br-*" } accept
               udp dport {{ nebula_port }} accept
           }
           # Ports published by docker are DNATed and forwarded, not
@@ -50,19 +49,22 @@
       Type=oneshot
       RemainAfterExit=yes
       ExecStart=/usr/sbin/nft -f /etc/icos-app-firewall.nft
+      ExecReload=/usr/sbin/nft -f /etc/icos-app-firewall.nft
       ExecStop=/usr/sbin/nft delete table inet icos_apps
 
       [Install]
       WantedBy=multi-user.target
   register: _fw_unit
 
+# Reloaded, not restarted: nft replaces the table in one step, and keeps the
+# old rules if the new ones fail to load. A restart would drop them first.
 - name: Start the firewall
   tags: firewall
   systemd:
     name: icos-app-firewall.service
     enabled: true
     daemon_reload: "{{ _fw_unit.changed }}"
-    state: "{{ 'restarted' if _fw_rules.changed or _fw_unit.changed else 'started' }}"
+    state: "{{ 'reloaded' if _fw_rules.changed or _fw_unit.changed else 'started' }}"
 
 # Any cloud-init settings change would otherwise regenerate them.
 - name: Keep the SSH host keys when cloud-init runs again
