@@ -34,3 +34,21 @@
   file:
     path: "{{ cpmeta_rdfstore_rdfstorage_path }}"
     state: absent
+
+# The JVM metrics setup of setup.yml and main.yml (roles/icos.jmx_exporter)
+- name: Remove rdfStore's JMX exporter config
+  file:
+    path: /opt/jmx_exporter/cpmeta_rdfstore.yaml
+    state: absent
+
+- name: Remove rdfStore's vmagent scrape config
+  file:
+    path: /opt/vmagent/configs/cpmeta_rdfstore.yaml
+    state: absent
+  register: _rdfstore_vmagent_config
+
+- name: Reload vmagent
+  systemd:
+    name: vmagent
+    state: reloaded
+  when: _rdfstore_vmagent_config.changed

@@ -67,6 +67,20 @@ ansible-playbook -i test-fs4.inventory -t cpdata_setup,cpdata_restart,cpdata_vma
 ansible-playbook -i production.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 
+rdfStore (`icos.cpmeta_rdfstore`, where `cpmeta_rdfstore_enable` is true)
+works the same way too: `cpmeta_rdfstore_jmx_exporter_enable`, port
+`cpmeta_rdfstore_jmx_exporter_port` (9099), job `cpmeta_rdfstore-jvm`, label
+`service="cpmeta-rdfstore-app"`, tags `cpmeta_rdfstore_setup`,
+`cpmeta_rdfstore_restart` and `cpmeta_rdfstore_vmagent`. Restarting rdfStore
+doesn't need a cpmeta restart, but SPARQL queries fail until it is up again:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t cpmeta_rdfstore_setup,cpmeta_rdfstore_restart,cpmeta_rdfstore_vmagent core.yml
+```
+
+Removing rdfStore (`cpmeta_rdfstore_enable: false`) also removes its scrape
+config from vmagent.
+
 The "SPARQL" and "Data uploads" dashboards (counts,
 error shares, rates by status class, latency percentiles and
 the "Recent queries" and "Recent ... uploads" tables) come from the proxy's access log
@@ -151,8 +165,9 @@ in Explore.
 
 On a core host with `core_vector_app_enable: true` (test-fs4 and production),
 vector also sends the journal of the systemd units in `vector_journald_units`
-(cpmeta's and cpdata's logs, as `service="cpmeta-app"` and
-`service="cpdata-app"`) to VictoriaLogs, to
+(cpmeta's, cpdata's and, on test-fs4, rdfStore's logs, as
+`service="cpmeta-app"`, `service="cpdata-app"` and
+`service="cpmeta-rdfstore-app"`) to VictoriaLogs, to
 `/etc/vector/core-app-<metrics_env>.yaml`. Level, logger and request ID
 are taken from the logback lines when present. Within a journal stream and
 service invocation, unprefixed lines following a logback header are appended

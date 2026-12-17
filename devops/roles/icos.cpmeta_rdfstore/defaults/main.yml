@@ -24,3 +24,11 @@ cpmeta_rdfstore_config_files:
   - application_rdfstore.conf
 
 cpmeta_rdfstore_java_opts: ""
+
+# JVM metrics (heap, GC, threads, process) from the JMX exporter Java agent
+# (roles/icos.jmx_exporter), on its own loopback port, like cpmeta's and
+# cpdata's (9097 and 9098). Scraped by the local vmagent, so only enabled where
+# vmagent is. Set it explicitly where vmagent comes from prom-vmagent.yml
+# instead (production).
+cpmeta_rdfstore_jmx_exporter_enable: "{{ core_vmagent_enable | default(false) }}"
+cpmeta_rdfstore_jmx_exporter_port: 9099
