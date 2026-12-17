@@ -36,8 +36,9 @@ all:
 
     activity_log_ignore_ips: []
 
-    # DOI application: DataCite's test service (doi_test_password); no
+    # DOI application: only DataCite's test service (doi_test_password); no
     # mail password in the staging vault, so no notification mails.
+    doi_production_enable: false
     doi_smtp_password: ""
 
     showUnderConstruction: "true"
@@ -75,6 +76,9 @@ all:
           - application_production_sensitive.conf
           - application_staging_amendment.conf
           - application_staging_names_amendment.conf
+        # A placeholder: no real DataCite password on staging. The Handle dry run
+        # does not cover the draft DOIs of the upload GUI.
+        doi_password_icos: "???"
 
         # cpdata - application
         cpdata_filestorage_target: /data/dataAppStorage

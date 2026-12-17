@@ -66,6 +66,9 @@ all:
           - application_cities_amendment.conf
           - application_cities_sensitive.conf
           - application_staging_names_amendment.conf
+        # A placeholder: no real DataCite password on staging. The Handle dry run
+        # does not cover the draft DOIs of the upload GUI.
+        doi_password_icos: "???"
 
         rdflog_postgres_version: 15
 
