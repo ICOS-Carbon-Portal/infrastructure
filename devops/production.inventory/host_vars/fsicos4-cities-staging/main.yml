@@ -1,0 +1,11 @@
+core_vm_label: Cities staging
+
+# cpdata's uid on the Cities VM, the owner of the data files.
+core_vm_cpdata_uid: 1004
+
+# The mountpoint is cpdata_filestorage_target in cities-staging.inventory.
+core_vm_data:
+  - dataset: tank/citiesDataAppStorage
+    mountpoint: /data/dataAppStorage
+    readonly: true
+    overlay: true

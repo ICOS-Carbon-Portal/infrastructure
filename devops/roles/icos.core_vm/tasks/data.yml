@@ -1,0 +1,84 @@
+# cpdata's data files: ZFS datasets on the hypervisor, mounted over NFS.
+
+- name: Create the cpdata user
+  import_tasks: cpdata_user.yml
+
+- name: Install the NFS client
+  apt:
+    name: nfs-common
+  when: core_vm_data | length > 0
+
+- name: Create the data datasets
+  community.general.zfs:
+    name: "{{ item.dataset }}"
+    state: present
+    extra_zfs_properties:
+      mountpoint: "/{{ item.dataset }}"
+      recordsize: 1M
+      compression: lz4
+      atime: "off"
+  loop: "{{ core_vm_data }}"
+  when: not item.readonly | default(false)
+  delegate_to: "{{ core_vm_hypervisor }}"
+
+- name: Give the datasets to the VM's cpdata user
+  file:
+    path: "/{{ item.dataset }}"
+    owner: "{{ _core_vm_cpdata_user.uid }}"
+    group: "{{ _core_vm_cpdata_user.group }}"
+    mode: "0755"
+  loop: "{{ core_vm_data }}"
+  when: not item.readonly | default(false)
+  delegate_to: "{{ core_vm_hypervisor }}"
+
+- name: Export the datasets to the VM
+  blockinfile:
+    path: /etc/exports
+    marker: "# {mark} {{ core_vm_export_marker }}"
+    block: |
+      {% for d in core_vm_data %}
+      /{{ d.dataset }} {{ vm_ip }}/32({{ 'ro' if d.readonly | default(false) else 'rw' }},sync,no_subtree_check,root_squash)
+      {% endfor %}
+    state: "{{ 'present' if core_vm_data else 'absent' }}"
+  register: _core_vm_exports
+  delegate_to: "{{ core_vm_hypervisor }}"
+
+- name: Reload the NFS exports
+  command: exportfs -ra
+  when: _core_vm_exports.changed
+  delegate_to: "{{ core_vm_hypervisor }}"
+
+- name: Mount the data
+  ansible.posix.mount:
+    path: "{{ core_vm_overlay_lower ~ item.mountpoint if item.overlay | default(false) else item.mountpoint }}"
+    src: "{{ core_vm_hypervisor_ip }}:/{{ item.dataset }}"
+    fstype: nfs
+    # The overlays need the lower mount at boot, not on first access.
+    opts: >-
+      nfsvers=4.2,hard,_netdev{{ ',ro' if item.readonly | default(false) else '' }}{{
+      '' if item.overlay | default(false) else ',x-systemd.automount' }}
+    state: mounted
+  loop: "{{ core_vm_data }}"
+
+- name: Create the overlay directories
+  file:
+    path: "{{ core_vm_overlay_dir }}/{{ item.0.mountpoint[1:] | replace('/', '-') }}/{{ item.1 }}"
+    state: directory
+    owner: "{{ _core_vm_cpdata_user.uid }}"
+    group: "{{ _core_vm_cpdata_user.group }}"
+    mode: "0755"
+  loop: "{{ core_vm_data | selectattr('overlay', 'defined') | selectattr('overlay')
+            | product(['upper', 'work']) | list }}"
+
+- name: Mount the overlays
+  ansible.posix.mount:
+    path: "{{ item.mountpoint }}"
+    src: overlay
+    fstype: overlay
+    opts: "{{ ['lowerdir=' ~ core_vm_overlay_lower ~ item.mountpoint,
+               'upperdir=' ~ _dir ~ '/upper', 'workdir=' ~ _dir ~ '/work',
+               'x-systemd.requires-mounts-for=' ~ core_vm_overlay_lower ~ item.mountpoint] | join(',') }}"
+    state: mounted
+  vars:
+    _dir: "{{ core_vm_overlay_dir }}/{{ item.mountpoint[1:] | replace('/', '-') }}"
+  loop: "{{ core_vm_data | selectattr('overlay', 'defined') | selectattr('overlay') | list }}"

@@ -1,0 +1,28 @@
+# Base system of the core services VMs on fsicos4 (group fsicos4_core_vms).
+# The applications are deployed with each VM's own inventory, e.g.
+# sites.inventory. The VMs need CPU type x86-64-v3 or later (MongoDB needs AVX).
+#
+#   icos play vm-fsicos4-core -l fsicos4-sites            # one VM
+#   icos play vm-fsicos4-core -l fsicos4-sites -t users   # admin accounts, root keys
+#   icos play vm-fsicos4-core -l fsicos4-sites -t data    # data datasets over NFS
+
+- hosts: fsicos4_core_vms
+  pre_tasks:
+    - name: Create the cpdata user
+      import_role:
+        name: icos.core_vm
+        tasks_from: cpdata_user.yml
+      tags: [core_vm, data]
+
+  roles:
+    - role: icos.pve_guest
+      tags: guest
+
+    - role: icos.docker2
+      tags: docker
+
+    - role: icos.nebula
+      tags: nebula
+
+    - role: icos.core_vm
+      tags: core_vm

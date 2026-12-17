@@ -80,6 +80,26 @@ nebula_hosts:
       nebula_ip: "100.100.4.16"
       nebula_port: 60724
 
+    fsicos4-cities:
+      nebula_ip: "100.100.4.17"
+      nebula_port: 60726
+
+    fsicos4-icos:
+      nebula_ip: "100.100.4.18"
+      nebula_port: 60727
+
+    fsicos4-icos-staging:
+      nebula_ip: "100.100.4.19"
+      nebula_port: 60728
+
+    fsicos4-sites-staging:
+      nebula_ip: "100.100.4.20"
+      nebula_port: 60729
+
+    fsicos4-cities-staging:
+      nebula_ip: "100.100.4.21"
+      nebula_port: 60730
+
     # Sentry's certificate was signed for .12, not .11 (Oct 2026), and some
     # unlisted host answers on .11. Check with ping before assigning an IP.
     sentry:

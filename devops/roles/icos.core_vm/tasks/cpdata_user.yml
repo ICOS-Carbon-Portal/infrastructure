@@ -1,0 +1,10 @@
+# Created before the cpdata role, so the datasets can be given its uid, and
+# before the admin accounts (vm-fsicos4-core.yml), so they don't take
+# core_vm_cpdata_uid.
+- name: Create the cpdata user
+  user:
+    name: cpdata
+    home: /home/cpdata
+    shell: /bin/bash
+    uid: "{{ core_vm_cpdata_uid | default(omit) }}"
+  register: _core_vm_cpdata_user
