@@ -131,6 +131,17 @@ meta changes the wording of these lines, update the queries in
 `rdfstore-client.json` (search for `station-metadata diff`). The CPU, heap and
 GC panels are in the dashboard's "JVM" row.
 
+The dashboard's "Logged rdfStore errors" list has the lines in cpmeta's log
+about failed requests to rdfStore, with their kind and root cause: Apache
+HttpClient's `RetryExec` lines for connections to rdfStore's port (a hidden
+constant, `rdfstore_port`, 9095 as `cpmeta_rdfstore_port`; change both
+together) that failed and were retried, ERROR and WARN lines with RDF4J's
+`QueryEvaluationException`, `RepositoryException` or
+`QueryResultParseException`, and meta's `RDF store request to ... failed`.
+"invalid response" errors (rdfStore answered, but the result could not be
+parsed) are not in the request metrics' failure counts. Not every failed
+request is logged, so the metrics are the complete count.
+
 Blue and yellow markers on the graphs show when cpmeta and rdfStore (re)started
 (the "cpmeta restarts" and "rdfStore restarts" annotations): each start time
 from `process_start_time_seconds` of the JMX exporters, so they reach back as
