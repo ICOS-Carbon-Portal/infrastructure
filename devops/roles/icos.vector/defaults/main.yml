@@ -88,6 +88,15 @@ vector_endpoint_groups:
     - group: web_apps
       path: '^/((uploadgui|uploadguidev|edit|labeling|sparqlclient|station)(/.*)?|robots\.txt)$'
 
+# cpmeta's SPARQL queries (GET /sparql?query=... and the bodies of POST
+# /sparql) go into the sparql_query field of the access log entries, cut to
+# this many characters (with sparql_query_truncated set). The POST bodies are
+# only in the logs where the proxy logs them: the _vector_sparql log_format
+# in roles/icos.cpmeta/templates/cpmeta.conf (nginx), or
+#   log_append <sparql_body {http.request.body}
+# for POST /sparql in the Caddy config (see test-fs4.inventory/core.yml).
+vector_sparql_query_max_chars: 65536
+
 # systemd units whose journal (the application's stdout/stderr) to ship, with
 # the given service. Logback lines and their continuations are grouped within
 # each journal stream and service invocation. Give unit names without

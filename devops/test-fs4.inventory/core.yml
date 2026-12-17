@@ -154,6 +154,20 @@ all:
                   }
                   # Same id as sent to cpmeta in X-Request-ID
                   log_append request_id {http.request.uuid}
+                  # Log the query of POST /sparql (sent to VictoriaLogs by vector as
+                  # sparql_query). log_append reads the whole body into memory before
+                  # reverse_proxy, hence the limit; the "<" (Caddy 2.11+) adds the field
+                  # before the body is sent on.
+                  @sparql_post {
+                          method POST
+                          path /sparql /sparql/
+                  }
+                  route @sparql_post {
+                          request_body {
+                                  max_size 10MB
+                          }
+                          log_append <sparql_body {http.request.body}
+                  }
                   reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
                           # cpmeta logs it and returns it as the X-Request-ID response header
                           header_up X-Request-ID {http.request.uuid}

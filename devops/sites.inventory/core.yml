@@ -153,6 +153,20 @@ all:
                   request_body {
                           max_size 60MB
                   }
+                  # Log the query of POST /sparql (sparql_body in the access log, as
+                  # for test-fs4). log_append reads the whole body into memory before
+                  # reverse_proxy, hence the limit; the "<" (Caddy 2.11+) adds the field
+                  # before the body is sent on.
+                  @sparql_post {
+                          method POST
+                          path /sparql /sparql/
+                  }
+                  route @sparql_post {
+                          request_body {
+                                  max_size 10MB
+                          }
+                          log_append <sparql_body {http.request.body}
+                  }
                   reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpmeta_port }} {
                           import client_ip
                           # cpmeta logs it and returns it as the X-Request-ID response header
