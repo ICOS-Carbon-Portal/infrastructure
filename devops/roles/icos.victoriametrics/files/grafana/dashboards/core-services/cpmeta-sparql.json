@@ -1,7 +1,7 @@
 {
   "uid": "cpmeta-sparql",
   "title": "SPARQL",
-  "description": "cpmeta SPARQL queries (GET/POST /sparql) from the Caddy access log: request rate by status class and response time.",
+  "description": "cpmeta SPARQL queries (GET/POST /sparql) from the proxy access log: request rate by status class and response time. The query text of a request is on the SPARQL log dashboard.",
   "tags": [
     "cpmeta"
   ],
@@ -445,7 +445,7 @@
       "id": 16,
       "type": "table",
       "title": "Recent queries",
-      "description": "The 50 newest GET and POST /sparql requests in the selected range, from the Caddy access log (CORS preflights not included). The query name is taken from the queryName URL parameter, when present. Click a column header to sort, e.g. by duration. Click a time to open the cpmeta log from 30 s before the request started to 30 s after it ended.",
+      "description": "The 50 newest GET and POST /sparql requests in the selected range, from the proxy access log (CORS preflights not included). The query name is taken from the queryName URL parameter, when present. Click a column header to sort, e.g. by duration. Click a request ID to see its SPARQL query and cpmeta log on the SPARQL log dashboard. Click a time to open the cpmeta log from 30 s before the request started to 30 s after it ended.",
       "gridPos": {
         "x": 13,
         "y": 0,
@@ -666,6 +666,15 @@
               {
                 "id": "custom.inspect",
                 "value": true
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "SPARQL query of this request",
+                    "url": "/d/cpmeta-sparql-log/sparql-log?var-request_id=${__value.raw}&from=${__data.fields.from_ms}&to=${__data.fields.to_ms}&var-env=${env:percentencode}"
+                  }
+                ]
               }
             ]
           },

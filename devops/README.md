@@ -90,6 +90,20 @@ ansible-playbook -i production.inventory -t cpmeta_proxy,cpdata_proxy core.yml
 ansible-playbook -i production.inventory -t core_vector core.yml
 ```
 
+For `/sparql` requests vector also sends the SPARQL query, as
+`sparql_query` (cut to `vector_sparql_query_max_chars`, 65536, with
+`sparql_query_truncated` set): the `query` parameter of a GET, or the body of
+a POST, which the proxy logs only for `/sparql`. nginx logs it with the
+`_vector_sparql` log_format in `roles/icos.cpmeta/templates/cpmeta.conf`;
+Caddy with `log_append <sparql_body {http.request.body}` in the cpmeta site
+of `core_caddy_conf` (test-fs4, SITES), which needs Caddy 2.11 or later
+(older versions log an empty `<sparql_body` field). The "SPARQL log"
+dashboard shows the queries, filtered by request ID or by text in the query,
+with cpmeta's log lines for the request; clicking a request ID in the "Recent
+queries" table on the "SPARQL" dashboard opens it for that request.
+Apply it with `-t cpmeta_proxy,core_vector` (production) or
+`-t core_caddy_proxy,core_vector` (test-fs4).
+
 The "Requests" dashboard shows the requests of a service (pick cpmeta or
 cpdata at the top) by kind of endpoint: count, 5xx share, median/p95/max duration and bytes received per
 group, requests per minute and p95 duration over time, and the slowest and

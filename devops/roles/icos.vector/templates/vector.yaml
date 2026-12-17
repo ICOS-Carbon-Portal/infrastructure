@@ -3,7 +3,7 @@
 # Ship the logs of {{ vector_name }} to VictoriaLogs:
 {% if vector_caddy_logs %}
 # - Caddy access logs. Only the fields below are sent, client IPs, headers and
-#   user agents stay on this host.
+#   user agents stay on this host. The query of SPARQL requests is sent.
 {% endif %}
 {% if vector_journald_units %}
 # - The journal (stdout/stderr) of the systemd units
@@ -84,6 +84,9 @@ transforms:
           "size": log.size,
           "request_size": log.request_size,
           "request_id": log.request_id,
+          # Only in cpmeta's _vector_sparql format (location /sparql).
+          "content_type": log.content_type,
+          "sparql_body": log.sparql_body,
         }
       } else {
         if log.msg != "handled request" { abort }
@@ -98,6 +101,10 @@ transforms:
           "size": log.size,
           "request_size": log.bytes_read,
           "request_id": log.request_id,
+          "content_type": request.headers."Content-Type"[0],
+          # Added with "log_append <sparql_body {http.request.body}" for
+          # POST /sparql in the Caddy config (needs Caddy 2.11 or later).
+          "sparql_body": log.sparql_body,
         }
       }
       method = string!(r.method)
@@ -136,6 +143,35 @@ transforms:
       }
       if endpoint_group != null {
         .endpoint_group = endpoint_group
+      }
+      # The SPARQL query of /sparql requests: the query parameter of a GET,
+      # or the body of a POST, either form encoded (query=...) or the raw
+      # query (application/sparql-query). Truncated so that the entry stays
+      # well below VictoriaLogs' line size limit.
+      if match(path, r'^/sparql/?$') {
+        query = null
+        body = string(r.sparql_body) ?? ""
+        if body != "" {
+          if starts_with(downcase(string(r.content_type) ?? ""), "application/x-www-form-urlencoded") {
+            query = parse_query_string(body).query
+          } else {
+            query = body
+          }
+        } else if contains(uri, "?") {
+          query = parse_query_string(string!(split(uri, "?", limit: 2)[1])).query
+        }
+        # A repeated parameter gives an array, keep the first.
+        if is_array(query) {
+          query = query[0]
+        }
+        if is_string(query) && query != "" {
+          query = string!(query)
+          if strlen(query) > {{ vector_sparql_query_max_chars }} {
+            query = truncate(query, {{ vector_sparql_query_max_chars }})
+            .sparql_query_truncated = true
+          }
+          .sparql_query = query
+        }
       }
 {% endif %}
 {% if vector_journald_units %}

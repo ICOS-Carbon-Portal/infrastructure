@@ -1,0 +1,171 @@
+{
+  "uid": "cpmeta-sparql-log",
+  "title": "SPARQL log",
+  "description": "The text of cpmeta's SPARQL queries (sparql_query in the proxy access log, which vector takes from the query parameter of a GET or the body of a POST /sparql). Open it for one request by clicking its request ID in the Recent queries table of the SPARQL dashboard.",
+  "tags": [
+    "cpmeta"
+  ],
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "schemaVersion": 41,
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "Environment",
+        "description": "Deployment, from the metrics_env inventory variable (the env field of the logs that vector sends)",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "core-victorialogs"
+        },
+        "definition": "env values of {service=\"cpmeta\"}",
+        "query": {
+          "type": "fieldValue",
+          "field": "env",
+          "query": "{service=\"cpmeta\"}",
+          "limit": 100,
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "request_id",
+        "label": "Request ID",
+        "type": "textbox",
+        "description": "Show only the request with this ID (part of it is enough). Empty shows all /sparql requests in the time range.",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      },
+      {
+        "name": "query",
+        "label": "Query contains",
+        "type": "textbox",
+        "description": "Show only queries containing this text, ignoring case, e.g. dcterms:title",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "cpmeta"
+      ],
+      "asDropdown": false,
+      "title": "cpmeta",
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "logs",
+      "title": "Queries",
+      "description": "GET and POST /sparql requests, newest first, each with its SPARQL query (cut to 65536 characters, with sparql_query_truncated set). Requests whose query was not logged (e.g. a POST through a proxy that does not log the body) show \"(query not logged)\". Click an entry for its status, duration, request ID and other fields.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 20
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "{service=\"cpmeta\", env=\"$env\"} path:=\"/sparql\" method:in(\"GET\", \"POST\") request_id:~`${request_id:regex}` sparql_query:~`(?i)${query:regex}` | format if (sparql_query:*) \"<sparql_query>\" as _msg | format if (sparql_query:\"\") \"(query not logged) <method> <uri>\" as _msg",
+          "maxLines": 200
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "showLabels": false,
+        "showCommonLabels": false
+      }
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "cpmeta log of the request",
+      "description": "The lines that cpmeta logged while handling the request in Request ID (an exact ID is needed here). Empty when no request ID is given, or for requests that cpmeta did not log anything for.",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "{service=\"cpmeta-app\", env=\"$env\"} request_id:=\"$request_id\" request_id:*",
+          "maxLines": 1000
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Ascending",
+        "dedupStrategy": "none",
+        "showLabels": false,
+        "showCommonLabels": false
+      }
+    }
+  ]
+}
