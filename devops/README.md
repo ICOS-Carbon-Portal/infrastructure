@@ -68,7 +68,7 @@ ansible-playbook -i production.inventory -t cpdata_setup,cpdata_restart,cpdata_v
 ```
 
 The "SPARQL" and "Data uploads" dashboards (counts,
-error shares, rates by status class, latency percentiles, upload sizes and
+error shares, rates by status class, latency percentiles and
 the "Recent queries" and "Recent ... uploads" tables) come from the proxy's access log
 instead, so their numbers are the proxy's
 (latency includes the proxy hop) and only cover the last 14 days. On a core
@@ -113,10 +113,9 @@ same way as for `/sparql` (`_vector_upload` log_format in nginx,
 
 The "Data uploads" dashboard starts with "Recent metadata uploads" (cpmeta's
 `POST /upload`) and "Recent object uploads" (cpdata's `PUT`/`POST
-/objects/<id>`) side by side, then has a "Metadata package" section (count,
-5xx share, p95, rate and latency of `POST /upload`) and a "Data" section
-(cpdata: bytes received per endpoint group, size and throughput of the
-uploads in the ingestion group, "Recent ETC uploads"). The "Object" column of
+/objects/<id>`) side by side, each with its requests per minute by status
+class underneath, flanked on the outer side by the count, 5xx share and p95
+over the selected range, then "Recent ETC uploads". The "Object" column of
 the two tables at the top links to the landing page and can filter both
 tables to that object (the "Object id" variable at the top). "Recent object uploads"
 shows, per `PUT`/`POST /objects/<id>`, whether cpmeta got metadata for that
@@ -127,8 +126,9 @@ carries the MD5 rather than the SHA-256, so they have no object id.
 
 The "Requests" dashboard shows the requests of a service (pick cpmeta or
 cpdata at the top) by kind of endpoint: count, 5xx share, median/p95/max duration and bytes received per
-group, requests per minute and p95 duration over time, and the slowest and
-most recent requests (with bytes sent and received). Vector puts each
+group, requests per minute, p95 duration, bytes received, request size and
+receive throughput over time, and the slowest and most recent requests (with
+bytes sent and received). Vector puts each
 request into an `endpoint_group` field by method and path, following
 `vector_endpoint_groups` in `roles/icos.vector`: for cpdata downloads,
 tabular, previews, ingestion, download_stats, session, operations, web_apps;
