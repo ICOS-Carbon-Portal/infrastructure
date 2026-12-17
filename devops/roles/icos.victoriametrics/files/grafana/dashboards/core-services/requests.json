@@ -104,6 +104,25 @@
           ]
         },
         "options": []
+      },
+      {
+        "name": "status_class",
+        "label": "Status",
+        "description": "Response status classes to show (the first digit of the status code). All also includes requests without a status.",
+        "type": "custom",
+        "query": "1xx : 1, 2xx : 2, 3xx : 3, 4xx : 4, 5xx : 5",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
       }
     ]
   },
@@ -165,7 +184,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" | stats by (endpoint_group) count() as requests, count() if (status:>=500) as errors_5xx, quantile(0.5, duration_ms) as p50, quantile(0.95, duration_ms) as p95, max(duration_ms) as max, sum(size) as sent, sum(request_size) as received | math errors_5xx / requests as share_5xx | delete errors_5xx | sort by (requests desc)",
+          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" status:~\"^(?:${status_class:regex})\" | stats by (endpoint_group) count() as requests, count() if (status:>=500) as errors_5xx, quantile(0.5, duration_ms) as p50, quantile(0.95, duration_ms) as p95, max(duration_ms) as max, sum(size) as sent, sum(request_size) as received | math errors_5xx / requests as share_5xx | delete errors_5xx | sort by (requests desc)",
           "maxLines": 50
         }
       ],
@@ -528,7 +547,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "Requests",
-      "description": "Requests per minute by endpoint group, any status.",
+      "description": "Requests per minute by endpoint group, in the selected status classes.",
       "gridPos": {
         "x": 12,
         "y": 0,
@@ -549,7 +568,7 @@
           },
           "editorMode": "code",
           "queryType": "statsRange",
-          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" | stats by (endpoint_group) rate() as per_second | math per_second * 60 as per_minute | delete per_second"
+          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" status:~\"^(?:${status_class:regex})\" | stats by (endpoint_group) rate() as per_second | math per_second * 60 as per_minute | delete per_second"
         }
       ],
       "fieldConfig": {
@@ -859,7 +878,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" | sort by (duration_ms desc) limit 50 | fields _time, endpoint_group, method, uri, status, duration_ms, size, request_size | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms",
+          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" status:~\"^(?:${status_class:regex})\" | sort by (duration_ms desc) limit 50 | fields _time, endpoint_group, method, uri, status, duration_ms, size, request_size | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms",
           "maxLines": 50
         }
       ],
@@ -1184,7 +1203,7 @@
           },
           "editorMode": "code",
           "queryType": "statsRange",
-          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" | stats by (endpoint_group) quantile(0.95, duration_ms) as p95"
+          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" status:~\"^(?:${status_class:regex})\" | stats by (endpoint_group) quantile(0.95, duration_ms) as p95"
         }
       ],
       "fieldConfig": {
@@ -1492,7 +1511,7 @@
           },
           "editorMode": "code",
           "queryType": "instant",
-          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" | sort by (_time desc) limit 50 | fields _time, endpoint_group, method, uri, status, duration_ms, size, request_size | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms",
+          "expr": "{service=\"$site\", env=\"$env\"} endpoint_group:~\"^(?:${group:regex})$\" status:~\"^(?:${status_class:regex})\" | sort by (_time desc) limit 50 | fields _time, endpoint_group, method, uri, status, duration_ms, size, request_size | math round(_time / 1e6) - round(duration_ms) - 60000 as from_ms, round(_time / 1e6) + 60000 as to_ms",
           "maxLines": 50
         }
       ],

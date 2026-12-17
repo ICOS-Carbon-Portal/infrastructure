@@ -136,7 +136,9 @@ for cpmeta sparql, upload, landing_pages, metadata, labeling, curation,
 sitemaps, session, operations, web_apps; `other` for the rest. Update the
 rules there when the services get new routes. A service shows up on the
 dashboard once it has rules and its access log is shipped; give a new group
-a colour in the dashboard's per-group overrides. Durations are the proxy's, until
+a colour in the dashboard's per-group overrides. The "Status" variable at
+the top limits all panels to the selected status classes (e.g. only 4xx and
+5xx to look at failing requests). Durations are the proxy's, until
 the last byte is sent, so downloads and uploads include the transfer. The
 bytes received (`request_size`) are nginx's `$request_length` in production
 (including the request line and headers) and Caddy's `bytes_read` (the body)
