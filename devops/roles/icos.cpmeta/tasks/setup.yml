@@ -35,6 +35,7 @@
   vars:
     jmx_exporter_name: cpmeta
     jmx_exporter_port: "{{ cpmeta_jmx_exporter_port }}"
+    jmx_exporter_mbeans: "{{ cpmeta_jmx_exporter_mbeans }}"
 
 - name: Add systemd service
   template:

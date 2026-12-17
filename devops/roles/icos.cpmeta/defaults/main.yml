@@ -24,6 +24,48 @@ cpmeta_port: 9094
 cpmeta_jmx_exporter_enable: "{{ core_vmagent_enable | default(false) }}"
 cpmeta_jmx_exporter_port: 9097
 
+# cpmeta's own MBeans exported by the JMX exporter (jmx_exporter_mbeans):
+# the stats of its SPARQL clients to rdfStore (SparqlClientStats in meta's
+# src/main/scala/rdfstore), one MBean per rdfStore client, name=sparql
+# (/internal/sparql), name=vanillaSparql (/internal/vanilla/sparql) and
+# name=metaflow (/internal/vanilla/sparql for the metaflows), becoming the
+# "endpoint" label. For the "cpmeta → rdfStore" dashboard. Times
+# are until the response headers arrive, without streaming the result.
+# AverageTimeMillis (since the start) is left out, the dashboard divides the
+# rates instead. cpmeta builds without the MBean (from before the rdfStore
+# split) just don't export these.
+cpmeta_jmx_exporter_mbeans:
+  includeObjectNames:
+    - "se.lu.nateko.cp.meta:type=RdfStoreSparqlClient,*"
+  rules:
+    - pattern: 'se\.lu\.nateko\.cp\.meta<type=RdfStoreSparqlClient, name=(\w+)><>RequestCount'
+      name: cpmeta_rdfstore_client_requests_total
+      type: COUNTER
+      labels: {endpoint: "$1"}
+      help: SPARQL requests from cpmeta to rdfStore
+    - pattern: 'se\.lu\.nateko\.cp\.meta<type=RdfStoreSparqlClient, name=(\w+)><>FailedRequestCount'
+      name: cpmeta_rdfstore_client_failed_requests_total
+      type: COUNTER
+      labels: {endpoint: "$1"}
+      help: SPARQL requests from cpmeta to rdfStore that got a status of 400 or more, or no response
+    - pattern: 'se\.lu\.nateko\.cp\.meta<type=RdfStoreSparqlClient, name=(\w+)><>ActiveRequests'
+      name: cpmeta_rdfstore_client_active_requests
+      type: GAUGE
+      labels: {endpoint: "$1"}
+      help: SPARQL requests from cpmeta to rdfStore waiting for the response headers
+    - pattern: 'se\.lu\.nateko\.cp\.meta<type=RdfStoreSparqlClient, name=(\w+)><>TotalTimeMillis'
+      name: cpmeta_rdfstore_client_request_seconds_total
+      type: COUNTER
+      valueFactor: 0.001
+      labels: {endpoint: "$1"}
+      help: Total time of the SPARQL requests from cpmeta to rdfStore until the response headers
+    - pattern: 'se\.lu\.nateko\.cp\.meta<type=RdfStoreSparqlClient, name=(\w+)><>MaxTimeMillis'
+      name: cpmeta_rdfstore_client_max_request_seconds
+      type: GAUGE
+      valueFactor: 0.001
+      labels: {endpoint: "$1"}
+      help: Longest SPARQL request from cpmeta to rdfStore since cpmeta started, until the response headers
+
 
 # nginx limits per client IP (requests/second and burst), and the shared limit
 # on concurrent anonymous reads of /objects, /collections and /resources.

@@ -6,6 +6,7 @@
 #   jmx_exporter_name:    service name; config file and vmagent job prefix
 #   jmx_exporter_port:    port the agent listens on
 #   jmx_exporter_service: "service" label in the dashboard (vmagent.yml only)
+#   jmx_exporter_mbeans:  optional, see below (main.yml only)
 #
 # Import with import_role (not include_role) so that these defaults are
 # visible to the service's systemd unit template.
@@ -15,6 +16,13 @@ jmx_exporter_dir: /opt/jmx_exporter
 jmx_exporter_jar: "{{ jmx_exporter_dir }}/jmx_prometheus_javaagent-{{ jmx_exporter_version }}.jar"
 jmx_exporter_bind_addr: 127.0.0.1
 jmx_exporter_config: "{{ jmx_exporter_dir }}/{{ jmx_exporter_name }}.yaml"
+
+# MBeans to export besides the JVM and process metrics: the agent's
+# includeObjectNames (only these MBeans are read) and the rules naming their
+# attributes (attributes without a rule are not exported), e.g. cpmeta's
+# cpmeta_jmx_exporter_mbeans. Empty: no MBeans at all. The agent rereads its
+# config when the file changes, so changing these needs no service restart.
+jmx_exporter_mbeans: {}
 
 # The java argument loading the agent, for the service's ExecStart.
 jmx_exporter_javaagent: >-

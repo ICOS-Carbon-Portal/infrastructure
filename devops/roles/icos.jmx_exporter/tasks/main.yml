@@ -14,10 +14,15 @@
 
 # The agent's built-in JVM and process collectors provide the metrics the
 # "JVM" dashboard uses. Skip MBean scraping, which would only add an unbounded
-# set of library metrics.
+# set of library metrics, except for the service's own MBeans listed in
+# jmx_exporter_mbeans.
 - name: Add the JMX exporter config for {{ jmx_exporter_name }}
   copy:
     dest: "{{ jmx_exporter_config }}"
     mode: '0644'
     content: |
+      {% if jmx_exporter_mbeans %}
+      {{ jmx_exporter_mbeans | to_nice_yaml(indent=2) }}
+      {% else %}
       excludeObjectNames: ["*:*"]
+      {% endif %}

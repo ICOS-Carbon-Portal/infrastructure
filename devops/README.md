@@ -81,6 +81,64 @@ ansible-playbook -i test-fs4.inventory -t cpmeta_rdfstore_setup,cpmeta_rdfstore_
 Removing rdfStore (`cpmeta_rdfstore_enable: false`) also removes its scrape
 config from vmagent.
 
+The JMX exporters read no MBeans, except those a service lists in
+`jmx_exporter_mbeans` (the agent's `includeObjectNames` and `rules`, see
+`roles/icos.jmx_exporter/defaults/main.yml`). cpmeta lists
+`cpmeta_jmx_exporter_mbeans`: the stats of its SPARQL clients to rdfStore
+(`SparqlClientStats` in meta's `src/main/scala/rdfstore`, MBeans
+`se.lu.nateko.cp.meta:type=RdfStoreSparqlClient,name=sparql|vanillaSparql|metaflow`).
+They become `cpmeta_rdfstore_client_requests_total`,
+`cpmeta_rdfstore_client_failed_requests_total` (status 400 or more, or no
+response), `cpmeta_rdfstore_client_request_seconds_total`,
+`cpmeta_rdfstore_client_active_requests` and
+`cpmeta_rdfstore_client_max_request_seconds` (since cpmeta started) in the
+`cpmeta-jvm` job, with an `endpoint` label (`sparql` for `/internal/sparql`,
+`vanillaSparql` for `/internal/vanilla/sparql`, `metaflow` for the same
+endpoint used by the metaflows, which sync the station metadata from the
+thematic centres). Times are until rdfStore's
+response headers arrive, without streaming the result. The "cpmeta →
+rdfStore" dashboard shows them, with the CPU, heap and GC of both services.
+cpmeta's other calls to rdfStore (derived metadata, DOI cache, read-only
+mode) are not counted. A cpmeta built without the MBean exports none of
+these. Each metaflow run also logs, at its end, how long it took and how many
+requests to rdfStore it made, e.g. `Calculated and applied ETC
+station-metadata diff (127 RDF changes) in 638.2 s with 1130045 rdfStore
+requests (0 failed) for ICOS`, also when runs overlap. The agent rereads its config when it changes, so applying a change
+needs no restart:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t cpmeta_setup core.yml
+```
+
+The dashboard's "Metaflow runs" row and the run markers on its graphs (the
+"Metaflow runs" and "Failed metaflow runs" annotations, and "Metaflow run
+starts", off by default) come from the lines that `StateDiffApplier` in meta
+logs to cpmeta's log in VictoriaLogs (`service="cpmeta-app"`), parsed when
+queried, so they need no vector change:
+
+- `Calculating <source> station-metadata diff for <flow>` when a run starts
+- `Error(s) calculating RDF diff (got <n> updates) for <source> metadata:`
+  with the problems in the source's metadata, before the run ends
+- one line when it ends, each followed by `in <s> s with <n> rdfStore requests
+  (<n> failed) for <flow>`: `Calculated and applied <source> station-metadata
+  diff (<n> RDF changes)`, or for a failed run `Problem applying ...` (the
+  changes could not be applied), `Could not calculate ...` or `Failed
+  calculating ...` (the diff could not be calculated)
+
+Older meta builds log no start line, no run statistics and only `Problem
+applying <source> station-metadata diff` as failure; those cells show "–". If
+meta changes the wording of these lines, update the queries in
+`rdfstore-client.json` (search for `station-metadata diff`). The CPU, heap and
+GC panels are in the dashboard's "JVM" row.
+
+Blue and yellow markers on the graphs show when cpmeta and rdfStore (re)started
+(the "cpmeta restarts" and "rdfStore restarts" annotations): each start time
+from `process_start_time_seconds` of the JMX exporters, so they reach back as
+far as those metrics. The "Since last cpmeta restart" and "All time" links at
+the top set the time range from cpmeta's last start or from the first sample
+of the request metrics (hidden variables `cpmeta_start` and `first_data`). The
+metaflow runs only go back as far as cpmeta's log (14 days).
+
 The "SPARQL" and "Data uploads" dashboards (counts,
 error shares, rates by status class, latency percentiles and
 the "Recent queries" and "Recent ... uploads" tables) come from the proxy's access log
