@@ -1,45 +1,44 @@
 all:
   vars:
-    fsicos2_ip: 194.47.223.139
-    staging_lxd_ip: 10.189.225.88
+    fsicos4_ip: 130.235.92.135
 
-    # the domains are needed both for the host (to find the buildInfo url) and
-    # for the server (to set up proxy)
-    cpauth_icos_domain: cpauthstaging.icos-cp.eu
-    cpauth_sites_domain: authstaging.fieldsites.se
+    # ICOS staging VM on fsicos4, under *.staging.icos-cp.eu (DNS:
+    # *.staging.icos-cp.eu points to fsicos4). SITES staging is in
+    # sites-staging.inventory, ICOS Cities staging in cities-staging.inventory.
+    #
+    # It reads the production ICOS data files read-only, with an overlay for
+    # its own writes (production.inventory/host_vars/fsicos4-icos-staging);
+    # cpdata also keeps its uploads apart (cpdata's staging amendment).
+    staging_domain: staging.icos-cp.eu
 
-    cpmeta_icos_domain: metastaging.icos-cp.eu
-    cpmeta_sites_domain: metastaging.fieldsites.se
-
-    cpdata_icos_domain: datastaging.icos-cp.eu
-    cpdata_sites_domain: datastaging.fieldsites.se
+    cpauth_icos_domain: "cpauth.{{ staging_domain }}"
+    cpmeta_icos_domain: "meta.{{ staging_domain }}"
+    cpdata_icos_domain: "data.{{ staging_domain }}"
+    restheart_icos_domain: "restheart.{{ staging_domain }}"
 
     cpauth_domains:
       - "{{ cpauth_icos_domain }}"
-      - "{{ cpauth_sites_domain }}"
 
     cpmeta_domains:
       - "{{ cpmeta_icos_domain }}"
-      - "{{ cpmeta_sites_domain }}"
 
     cpdata_domains:
       - "{{ cpdata_icos_domain }}"
-      - "{{ cpdata_sites_domain }}"
 
     doi_domains:
-      - doistaging.icos-cp.eu
-    
+      - "doi.{{ staging_domain }}"
+
     postgis_dbs:
       - "{{ postgis_icos_db_name }}"
-      - "{{ postgis_sites_db_name }}"
-      - "{{ postgis_cities_db_name }}"
 
     restheart_dbs:
       - "{{ restheart_icos_db_name }}"
-      - "{{ restheart_sites_db_name }}"
-      - "{{ restheart_cities_db_name }}"
 
     activity_log_ignore_ips: []
+
+    # DOI application: DataCite's test service (doi_test_password); no
+    # mail password in the staging vault, so no notification mails.
+    doi_smtp_password: ""
 
     showUnderConstruction: "true"
     showCarbonBadge: "false"
@@ -48,89 +47,145 @@ all:
   children:
     core_host:
       hosts:
+        # fsicos4-icos-staging in production.inventory.
         staging:
+          ansible_host: fsicos4.icos-cp.eu
+          ansible_port: 60628
+          ansible_user: jonathan
+          ansible_become: true
 
       vars:
+        # Services bind to all VM interfaces because the reverse proxy runs on the fsicos4 host.
+        # vm-fsicos4-core.yml firewalls them.
         coreapp_bind_addr: 0.0.0.0
+        restheart_bind_host: 0.0.0.0
+
+        # Deploy checks ask the services directly, not the public names.
+        coreapp_check_local: true
+
+        # No backups (the postgis justfile needs a name).
+        postgis_bbclient_name: staging-postgis
+        cpmeta_backup_enable: false
+        cpauth_backup_enable: false
 
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"
-        cpmeta_backup_enable: false
         cpmeta_config_files:
           - application_production.conf
           - application_production_sensitive.conf
           - application_staging_amendment.conf
+          - application_staging_names_amendment.conf
 
         # cpdata - application
-        # when running in an lxd VM, bind all interfaces so that we're reachable
-        # from the host.
-        cpdata_filestorage_target: "/data/dataAppStorage"
-        cpdata_netcdf_folder: "/data/netcdf/dataDemo"
-        cpdata_netcdf_preview_folder: "/data/netcdf/previews"
+        cpdata_filestorage_target: /data/dataAppStorage
+        cpdata_netcdf_folder: /data/netcdf/dataDemo
+        cpdata_netcdf_preview_folder: /data/netcdf/previews
         cpdata_b2safe_dry_run: true
         cpdata_config_files:
           - application_production.conf
           - application_staging_amendment.conf
+          - application_staging_names_amendment.conf
 
         # cpauth - application
+        # The vault's OAuth clients include the ENVRI-ID one, which only the
+        # cpauth branch jonathans/envri-id-integration knows; cpauth master
+        # refuses to start with it.
+        cpauth_oauth_conf: "{{ vault_cpauth_oauth_conf | regex_replace('(?s)\\s*envriId\\s*\\{[^}]*\\}', '') }}"
+        # Not cpauth's staging amendment either: it configures ENVRI-ID.
         cpauth_config_files:
           - application_production.conf
-          - application_staging_amendment.conf
+          - application_staging_names_amendment.conf
 
         postgis_db_port: 5438
         postgis_hostname: 127.0.0.1
 
-        rdflog_postgres_version: 10
+        rdflog_postgres_version: 15
 
         cpauth_envries:
           - name: ICOS
-            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_icos_db_name}}"
-          - name: SITES
-            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_sites_db_name}}"
-          - name: ICOSCities
-            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_cities_db_name }}"
-            restheart_username: "{{ city_restheart_basic_auth.username }}"
-            restheart_password: "{{ city_restheart_basic_auth.password }}"
+            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_icos_db_name }}"
         data_envries:
           - name: ICOS
-            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_icos_db_name}}"
+            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_icos_db_name }}"
             postgis_db_name: "{{ postgis_icos_db_name }}"
-          - name: SITES
-            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_sites_db_name}}"
-            postgis_db_name: "{{ postgis_sites_db_name }}"
-          - name: ICOSCities
-            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_cities_db_name }}"
-            postgis_db_name: "{{ postgis_cities_db_name }}"
 
     core_server:
       hosts:
-        fsicos2:
-          ansible_port: 60022
+        fsicos4:
 
       vars:
-        coreapp_httpproxy_host: staging.lxd
-        coreapp_host_ip: "{{ staging_lxd_ip }}"
+        core_proxy: caddy
+        # fsicos4-icos-staging's vm_ip in production.inventory.
+        coreapp_httpproxy_host: 10.10.10.28
+        coreapp_host_ip: "{{ fsicos4_ip }}"
 
-        # cpmeta - proxy
-        cpmeta_nginxsite_name: cpmeta-staging
-        cpmeta_log_environment: staging
-        cpmeta_certbot_name: cpmeta-staging
+        core_caddy_name: core-icos-staging-fs4
+        # The services read the whole X-Forwarded-For / X-Real-IP value as
+        # one address, so both are set to {client_ip} instead of appended to.
+        core_caddy_conf: |
+          (icos_staging_log) {
+                  log {
+                          output file /var/log/caddy/icos-staging-{args[0]}.log {
+                                  roll_size 100MiB
+                                  roll_keep 10
+                                  roll_keep_for 720h
+                          }
+                          format json
+                  }
+          }
 
-        # cpdata - proxy
-        cpdata_certbot_name: cpdata-staging
-        cpdata_nginxsite_name: cpdata-staging
+          {{ cpmeta_domains | join(' ') }} {
+                  import icos_staging_log meta
+                  header X-Robots-Tag "noindex, nofollow"
+                  request_body {
+                          max_size 60MB
+                  }
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpmeta_port }} {
+                          header_up X-Forwarded-For {client_ip}
+                          header_up X-Real-IP {client_ip}
+                  }
+          }
 
-        # cpauth - proxy
-        cpauth_certbot_name: cpauth-staging
-        cpauth_nginxsite_name: cpauth-staging
+          {{ cpdata_domains | join(' ') }} {
+                  import icos_staging_log data
+                  header X-Robots-Tag "noindex, nofollow"
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpdata_port }} {
+                          header_up X-Forwarded-For {client_ip}
+                          header_up X-Real-IP {client_ip}
+                  }
+          }
 
-        # restheart - proxy
-        restheart_host: staging.lxd
-        restheart_nginxsite_name: restheart-staging
-        restheart_certbot_name: restheart-staging
-        restheart_domains:
-          - restheartstaging.icos-cp.eu
+          {{ cpauth_domains | join(' ') }} {
+                  import icos_staging_log auth
+                  header X-Robots-Tag "noindex, nofollow"
+                  @downloads_log {
+                          path /logs/downloads*
+                          not remote_ip 127.0.0.1 {{ coreapp_host_ip }} {{ coreapp_httpproxy_host }}
+                  }
+                  respond @downloads_log 403
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpauth_port }} {
+                          header_up X-Forwarded-For {client_ip}
+                          header_up X-Real-IP {client_ip}
+                  }
+          }
 
-        # doi - proxy
-        doi_certbot_name: doi-staging
-        doi_nginxsite_name: doi-staging
+          {{ doi_domains | first }} {
+                  import icos_staging_log doi
+                  header X-Robots-Tag "noindex, nofollow"
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ doi_port }}
+          }
+
+          {{ restheart_icos_domain }} {
+                  import icos_staging_log restheart
+                  header X-Robots-Tag "noindex, nofollow"
+                  @aggrs {
+                          method GET HEAD
+                          path /{{ restheart_icos_db_name }}/portaluse/_aggrs*
+                  }
+                  handle @aggrs {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:{{ restheart_bind_port }}
+                  }
+                  handle {
+                          respond 403
+                  }
+          }

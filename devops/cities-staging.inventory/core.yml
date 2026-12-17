@@ -1,14 +1,18 @@
 all:
   vars:
-    fsicos2_ip: 194.47.223.139
-    cities_staging_lxd_ip: 10.189.225.34
+    fsicos4_ip: 130.235.92.135
 
-    # The domains are needed both for the host (to find the buildInfo url) and
-    # for the server (to set up proxy).
-    cpmeta_cities_domain: citymetastaging.icos-cp.eu
-    cpmeta_cities_iri_host: citymeta.icos-cp.eu
-    cpdata_cities_domain: citydatastaging.icos-cp.eu
-    cpauth_cities_domain: cityauthstaging.icos-cp.eu
+    # ICOS Cities staging VM on fsicos4, under city*.staging.icos-cp.eu (DNS:
+    # *.staging.icos-cp.eu points to fsicos4), with a cpauth of its own.
+    #
+    # It reads the production Cities data files read-only, with an overlay
+    # for its own writes (production.inventory/host_vars/fsicos4-cities-staging);
+    # cpdata also keeps its uploads apart (cpdata's staging amendment).
+    staging_domain: staging.icos-cp.eu
+
+    cpauth_cities_domain: "cityauth.{{ staging_domain }}"
+    cpmeta_cities_domain: "citymeta.{{ staging_domain }}"
+    cpdata_cities_domain: "citydata.{{ staging_domain }}"
 
     cpauth_domains:
       - "{{ cpauth_cities_domain }}"
@@ -27,12 +31,6 @@ all:
 
     activity_log_ignore_ips: []
 
-    # Restore source: latest backups from the production Cities repos.
-    corebackup_host: "{{ cdb_ip }}"
-    postgis_backup_location: ~bbserver/repos/citypostgis.repo
-    rdflog_backup_location: ~bbserver/repos/cityrdflog.repo
-    restheart_backup_location: ~bbserver/repos/cityrestheart.repo
-
     showUnderConstruction: "true"
     showCarbonBadge: "false"
     environmentName: "cities-staging"
@@ -40,45 +38,60 @@ all:
   children:
     core_host:
       hosts:
+        # fsicos4-cities-staging in production.inventory.
         cities-staging:
+          ansible_host: fsicos4.icos-cp.eu
+          ansible_port: 60630
+          ansible_user: jonathan
+          ansible_become: true
 
       vars:
-        # When running in an lxd VM, bind all interfaces so that services are
-        # reachable from the host.
+        # Services bind to all VM interfaces because the reverse proxy runs on the fsicos4 host.
+        # vm-fsicos4-core.yml firewalls them.
         coreapp_bind_addr: 0.0.0.0
+        restheart_bind_host: 0.0.0.0
+
+        # Deploy checks ask the services directly, not the public names.
+        coreapp_check_local: true
+
+        # No backups (the postgis justfile needs a name).
+        postgis_bbclient_name: cities-staging-postgis
+        cpmeta_backup_enable: false
+        cpauth_backup_enable: false
 
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"
-        cpmeta_backup_enable: false
         cpmeta_config_files:
           - application_production.conf
           - application_cities_amendment.conf
           - application_cities_sensitive.conf
+          - application_staging_names_amendment.conf
+
+        rdflog_postgres_version: 15
 
         # cpdata - application
-        cpdata_filestorage_target: "/data/dataAppStorage"
+        cpdata_filestorage_target: /data/dataAppStorage
         cpdata_b2safe_dry_run: true
         cpdata_config_files:
           - application_production.conf
           - application_staging_amendment.conf
+          - application_staging_names_amendment.conf
 
         # cpauth - application
+        # The vault's OAuth clients include the ENVRI-ID one, which only the
+        # cpauth branch jonathans/envri-id-integration knows; cpauth master
+        # refuses to start with it.
+        cpauth_oauth_conf: "{{ vault_cpauth_oauth_conf | regex_replace('(?s)\\s*envriId\\s*\\{[^}]*\\}', '') }}"
+        # Not cpauth's staging amendment: that one configures ENVRI-ID.
         cpauth_config_files:
           - application_production.conf
-          - application_staging_amendment.conf
+          - application_staging_names_amendment.conf
         cpauth_envries:
           - name: ICOSCities
             restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_cities_db_name }}"
-            restheart_username: "{{ city_restheart_basic_auth.username }}"
-            restheart_password: "{{ city_restheart_basic_auth.password }}"
 
         postgis_db_port: 5438
         postgis_hostname: 127.0.0.1
-
-        rdflog_postgres_version: 15
-        rdflog_user: rdflog
-
-        postgis_user: postgres
 
         data_envries:
           - name: ICOSCities
@@ -87,31 +100,60 @@ all:
 
     core_server:
       hosts:
-        fsicos2:
-          ansible_port: 60022
+        fsicos4:
 
       vars:
-        coreapp_httpproxy_host: cities-staging.lxd
-        coreapp_host_ip: "{{ cities_staging_lxd_ip }}"
+        core_proxy: caddy
+        # fsicos4-cities-staging's vm_ip in production.inventory.
+        coreapp_httpproxy_host: 10.10.10.30
+        coreapp_host_ip: "{{ fsicos4_ip }}"
 
-        # cpmeta - proxy
-        cpmeta_nginxsite_name: cpmeta-cities-staging
-        cpmeta_log_environment: city-staging
-        cpmeta_certbot_name: cpmeta-cities-staging
-        cpmeta_proxy_host_header: "{{ cpmeta_cities_iri_host }}"
+        core_caddy_name: core-cities-staging-fs4
+        # The services read the whole X-Forwarded-For / X-Real-IP value as
+        # one address, so both are set to {client_ip} instead of appended to.
+        core_caddy_conf: |
+          (cities_staging_log) {
+                  log {
+                          output file /var/log/caddy/cities-staging-{args[0]}.log {
+                                  roll_size 100MiB
+                                  roll_keep 10
+                                  roll_keep_for 720h
+                          }
+                          format json
+                  }
+          }
 
-        # cpdata - proxy
-        cpdata_certbot_name: cpdata-cities-staging
-        cpdata_nginxsite_name: cpdata-cities-staging
+          {{ cpmeta_domains | join(' ') }} {
+                  import cities_staging_log meta
+                  header X-Robots-Tag "noindex, nofollow"
+                  request_body {
+                          max_size 60MB
+                  }
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpmeta_port }} {
+                          header_up X-Forwarded-For {client_ip}
+                          header_up X-Real-IP {client_ip}
+                  }
+          }
 
-        # cpauth - proxy
-        cpauth_certbot_name: cpauth-cities-staging
-        cpauth_nginxsite_name: cpauth-cities-staging
+          {{ cpdata_domains | join(' ') }} {
+                  import cities_staging_log data
+                  header X-Robots-Tag "noindex, nofollow"
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpdata_port }} {
+                          header_up X-Forwarded-For {client_ip}
+                          header_up X-Real-IP {client_ip}
+                  }
+          }
 
-        # restheart - proxy
-        restheart_host: cities-staging.lxd
-        restheart_nginxsite_name: restheart-cities-staging
-        restheart_certbot_name: restheart-cities-staging
-        restheart_basic_auth: "{{ city_restheart_basic_auth }}"
-        restheart_domains:
-          - restheartcitiesstaging.icos-cp.eu
+          {{ cpauth_domains | join(' ') }} {
+                  import cities_staging_log auth
+                  header X-Robots-Tag "noindex, nofollow"
+                  @downloads_log {
+                          path /logs/downloads*
+                          not remote_ip 127.0.0.1 {{ coreapp_host_ip }} {{ coreapp_httpproxy_host }}
+                  }
+                  respond @downloads_log 403
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpauth_port }} {
+                          header_up X-Forwarded-For {client_ip}
+                          header_up X-Real-IP {client_ip}
+                  }
+          }
