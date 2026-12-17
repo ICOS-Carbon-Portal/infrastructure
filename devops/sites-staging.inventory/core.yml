@@ -1,0 +1,166 @@
+all:
+  vars:
+    fsicos4_ip: 130.235.92.135
+
+    # SITES staging VM on fsicos4, under *.staging.fieldsites.se (DNS:
+    # *.staging.fieldsites.se points to fsicos4). Secrets shared with
+    # icos-staging.inventory.
+    #
+    # It reads the production SITES data files read-only, with an overlay for
+    # its own writes (production.inventory/host_vars/fsicos4-sites-staging);
+    # cpdata also keeps its uploads apart (cpdata's staging amendment).
+    staging_domain: staging.fieldsites.se
+
+    cpauth_sites_domain: "auth.{{ staging_domain }}"
+    cpmeta_sites_domain: "meta.{{ staging_domain }}"
+    cpdata_sites_domain: "data.{{ staging_domain }}"
+
+    cpauth_domains:
+      - "{{ cpauth_sites_domain }}"
+
+    cpmeta_domains:
+      - "{{ cpmeta_sites_domain }}"
+
+    cpdata_domains:
+      - "{{ cpdata_sites_domain }}"
+
+    postgis_dbs:
+      - "{{ postgis_sites_db_name }}"
+
+    restheart_dbs:
+      - "{{ restheart_sites_db_name }}"
+
+    activity_log_ignore_ips: []
+
+    showUnderConstruction: "true"
+    showCarbonBadge: "false"
+    environmentName: "staging"
+
+  children:
+    core_host:
+      hosts:
+        # fsicos4-sites-staging in production.inventory.
+        sites-staging:
+          ansible_host: fsicos4.icos-cp.eu
+          ansible_port: 60629
+          ansible_user: jonathan
+          ansible_become: true
+
+      vars:
+        # Services bind to all VM interfaces because the reverse proxy runs on the fsicos4 host.
+        # vm-fsicos4-core.yml firewalls them.
+        coreapp_bind_addr: 0.0.0.0
+        restheart_bind_host: 0.0.0.0
+
+        # Deploy checks ask the services directly, not the public names.
+        coreapp_check_local: true
+
+        # No backups (the postgis justfile needs a name).
+        postgis_bbclient_name: sites-staging-postgis
+        cpmeta_backup_enable: false
+        cpauth_backup_enable: false
+
+        # cpmeta - application
+        cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"
+        cpmeta_config_files:
+          - application_production.conf
+          - application_production_sensitive.conf
+          - application_staging_amendment.conf
+          - application_sites_amendment.conf
+          - application_staging_names_amendment.conf
+        # A placeholder: no real DataCite password on staging. The Handle dry run
+        # does not cover the draft DOIs of the upload GUI.
+        doi_password_icos: "???"
+        vault_sites_doi_password: "???"
+
+        rdflog_postgres_version: 15
+
+        # cpdata - application
+        cpdata_filestorage_target: /disk/data/dataAppStorage
+        cpdata_b2safe_dry_run: true
+        cpdata_config_files:
+          - application_production.conf
+          - application_staging_amendment.conf
+          - application_staging_names_amendment.conf
+
+        # cpauth - application
+        # The vault's OAuth clients include the ENVRI-ID one, which only the
+        # cpauth branch jonathans/envri-id-integration knows; cpauth master
+        # refuses to start with it.
+        cpauth_oauth_conf: "{{ vault_cpauth_oauth_conf | regex_replace('(?s)\\s*envriId\\s*\\{[^}]*\\}', '') }}"
+        # Not cpauth's staging amendment: that one configures ENVRI-ID.
+        cpauth_config_files:
+          - application_production.conf
+          - application_staging_names_amendment.conf
+
+        postgis_db_port: 5438
+        postgis_hostname: 127.0.0.1
+
+        cpauth_envries:
+          - name: SITES
+            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_sites_db_name }}"
+
+        data_envries:
+          - name: SITES
+            restheart_url: "http://127.0.0.1:{{ restheart_bind_port }}/{{ restheart_sites_db_name }}"
+            postgis_db_name: "{{ postgis_sites_db_name }}"
+
+    core_server:
+      hosts:
+        fsicos4:
+
+      vars:
+        core_proxy: caddy
+        # fsicos4-sites-staging's vm_ip in production.inventory.
+        coreapp_httpproxy_host: 10.10.10.29
+        coreapp_host_ip: "{{ fsicos4_ip }}"
+
+        core_caddy_name: core-sites-staging-fs4
+        # The services read the whole X-Forwarded-For / X-Real-IP value as
+        # one address, so both are set to {client_ip} instead of appended to.
+        core_caddy_conf: |
+          (sites_staging_log) {
+                  log {
+                          output file /var/log/caddy/sites-staging-{args[0]}.log {
+                                  roll_size 100MiB
+                                  roll_keep 10
+                                  roll_keep_for 720h
+                          }
+                          format json
+                  }
+          }
+
+          {{ cpmeta_domains | join(' ') }} {
+                  import sites_staging_log meta
+                  header X-Robots-Tag "noindex, nofollow"
+                  request_body {
+                          max_size 60MB
+                  }
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpmeta_port }} {
+                          header_up X-Forwarded-For {client_ip}
+                          header_up X-Real-IP {client_ip}
+                  }
+          }
+
+          {{ cpdata_domains | join(' ') }} {
+                  import sites_staging_log data
+                  header X-Robots-Tag "noindex, nofollow"
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpdata_port }} {
+                          header_up X-Forwarded-For {client_ip}
+                          header_up X-Real-IP {client_ip}
+                  }
+          }
+
+          {{ cpauth_domains | join(' ') }} {
+                  import sites_staging_log auth
+                  header X-Robots-Tag "noindex, nofollow"
+                  @downloads_log {
+                          path /logs/downloads*
+                          not remote_ip 127.0.0.1 {{ coreapp_host_ip }} {{ coreapp_httpproxy_host }}
+                  }
+                  respond @downloads_log 403
+                  reverse_proxy {{ coreapp_httpproxy_host }}:{{ cpauth_port }} {
+                          header_up X-Forwarded-For {client_ip}
+                          header_up X-Real-IP {client_ip}
+                  }
+          }
