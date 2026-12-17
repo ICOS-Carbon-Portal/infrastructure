@@ -9,12 +9,11 @@ user_conf:
 root_keys: "{{ (vault_fsicos4_vms_root_keys.splitlines() | select('search', ' root@fsicos4$') | list
   + vault_jonathan_ssh.splitlines()) | join('\n') }}"
 
-# doi, cpauth, cpdata, cpmeta
-sites_app_ports: [8079, 8080, 9011, 9094]
+# Caddy runs on the hypervisor; the VM's firewall lets it in.
+sites_hypervisor_ip: 10.10.10.1
 
-# rdflog_db_port, restheart_bind_port in sites.inventory
+# rdflog_db_port in sites.inventory: the replicas reach it over nebula.
 sites_rdflog_port: 2345
-sites_restheart_port: 8088
 
 # The mountpoint is cpdata_filestorage_target in sites.inventory.
 sites_data_dataset: tank/sitesDataAppStorage
