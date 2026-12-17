@@ -58,6 +58,13 @@ of `core_caddy_conf` (test-fs4, SITES), which needs Caddy 2.11 or later
 Apply it with `-t cpmeta_proxy,core_vector` (production) or
 `-t core_caddy_proxy,core_vector` (test-fs4).
 
+For `POST /upload` vector sends the object's id, as `object_id` (the id in
+its landing page URL `/objects/<id>`, from the `hashSum` of the uploaded
+metadata JSON), but not the metadata itself. The proxy logs the body the
+same way as for `/sparql` (`_vector_upload` log_format in nginx,
+`log_append <upload_body {http.request.body}` in Caddy). cpdata's
+`PUT`/`POST /objects/<hash>` get the same `object_id` (from the path).
+
 Vector puts each
 request into an `endpoint_group` field by method and path, following
 `vector_endpoint_groups` in `roles/icos.vector`: for cpdata downloads,

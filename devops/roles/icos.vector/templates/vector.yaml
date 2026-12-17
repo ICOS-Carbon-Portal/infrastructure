@@ -87,6 +87,8 @@ transforms:
           # Only in cpmeta's _vector_sparql format (location /sparql).
           "content_type": log.content_type,
           "sparql_body": log.sparql_body,
+          # Only in cpmeta's _vector_upload format (location /upload).
+          "upload_body": log.upload_body,
         }
       } else {
         if log.msg != "handled request" { abort }
@@ -105,6 +107,9 @@ transforms:
           # Added with "log_append <sparql_body {http.request.body}" for
           # POST /sparql in the Caddy config (needs Caddy 2.11 or later).
           "sparql_body": log.sparql_body,
+          # Added with "log_append <upload_body {http.request.body}" for
+          # POST /upload in the Caddy config.
+          "upload_body": log.upload_body,
         }
       }
       method = string!(r.method)
@@ -171,6 +176,41 @@ transforms:
             .sparql_query_truncated = true
           }
           .sparql_query = query
+        }
+      }
+      # The id of the data or document object, as in its landing page
+      # /objects/<id>: the first 24 characters of the base64url SHA-256
+      # (Sha256Sum.id in cpmeta). The same for both steps of an upload, so
+      # that they can be matched:
+      # - cpmeta POST /upload: from hashSum in the metadata JSON. Only the id
+      #   is sent, not the metadata.
+      # - cpdata PUT/POST /objects/<hash>: from the path, where clients use
+      #   the id or the full hash.
+      # The hash can be hex, base64 or base64url, as cpmeta accepts.
+      hash = ""
+      if service == "cpmeta" && method == "POST" && path == "/upload" {
+        meta = object(parse_json(string(r.upload_body) ?? "") ?? {}) ?? {}
+        hash = string(meta.hashSum) ?? ""
+      } else if service == "cpdata" && includes(["PUT", "POST"], method) {
+        if match(path, r'^/objects/[^/]+/?$') {
+          hash = string(split(path, "/")[2]) ?? ""
+        }
+      }
+      if match(hash, r'^[A-Za-z0-9_-]{24}$') {
+        .object_id = hash
+      } else {
+        bytes = ""
+        if strlen(hash) == 64 {
+          bytes = decode_base16(hash) ?? ""
+        } else if strlen(hash) == 43 || strlen(hash) == 44 {
+          # cpmeta writes base64 without padding.
+          hash = replace(hash, "=", "") + "="
+          bytes = decode_base64(hash, charset: "url_safe") ?? decode_base64(hash) ?? ""
+        }
+        # Empty if the hash didn't decode, otherwise always the 32 bytes of
+        # the SHA-256 (the lengths are checked above).
+        if bytes != "" {
+          .object_id = slice!(encode_base64(bytes, padding: false, charset: "url_safe"), 0, 24)
         }
       }
 {% endif %}

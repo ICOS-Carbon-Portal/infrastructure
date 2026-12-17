@@ -168,6 +168,18 @@ all:
                           }
                           log_append <sparql_body {http.request.body}
                   }
+                  # Log the metadata JSON of POST /upload, vector sends the object id
+                  # (from hashSum) as object_id.
+                  @upload_post {
+                          method POST
+                          path /upload
+                  }
+                  route @upload_post {
+                          request_body {
+                                  max_size 10MB
+                          }
+                          log_append <upload_body {http.request.body}
+                  }
                   reverse_proxy {{ coreapp_httpproxy_host }}:9094 {
                           # cpmeta logs it and returns it as the X-Request-ID response header
                           header_up X-Request-ID {http.request.uuid}
