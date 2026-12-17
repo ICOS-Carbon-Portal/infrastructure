@@ -49,7 +49,6 @@
                   ct direction original ct status dnat drop
               }
           }
-      register: _fw_rules
 
     - name: Load the firewall at boot
       tags: firewall
@@ -70,17 +69,18 @@
 
           [Install]
           WantedBy=multi-user.target
-      register: _fw_unit
 
     # Reloaded, not restarted: nft replaces the table in one step, and keeps the
     # old rules if the new ones fail to load. A restart would drop them first.
+    # On every run, not only when the files changed: a run that stopped before
+    # loading them would otherwise leave the old rules active for good.
     - name: Start the firewall
       tags: firewall
       systemd:
         name: icos-app-firewall.service
         enabled: true
-        daemon_reload: "{{ _fw_unit.changed }}"
-        state: "{{ 'reloaded' if _fw_rules.changed or _fw_unit.changed else 'started' }}"
+        daemon_reload: true
+        state: reloaded
 
     # Created before the cpdata role, so the NFS export can be given its uid.
     - name: Create the cpdata user
