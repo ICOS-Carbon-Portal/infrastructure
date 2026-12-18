@@ -81,6 +81,7 @@ all:
 
         # cpmeta - proxy
         cpmeta_nginxsite_name: cpmeta-cities
+        cpmeta_log_environment: cities
         cpmeta_certbot_name: cpmeta-cities
 
         # cpdata - proxy

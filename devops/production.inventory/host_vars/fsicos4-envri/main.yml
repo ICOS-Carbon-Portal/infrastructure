@@ -1,0 +1,13 @@
+envri_domain: envri.eu
+envri_redirect_domains:
+  - www.envri.eu
+
+envri_collaborator: "{{ vault_envri_collaborator }}"
+envri_collaborator_keys: "{{ vault_envri_collaborator_keys }}"
+
+user_conf:
+  create_users:
+    - "{{ admin_jonathan }}"
+    - "{{ admin_robert }}"
+root_keys: "{{ (vault_fsicos4_vms_root_keys.splitlines() | select('search', ' root@fsicos4$') | list
+  + vault_jonathan_ssh.splitlines()) | join('\n') }}"

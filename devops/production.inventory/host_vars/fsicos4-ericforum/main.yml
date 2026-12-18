@@ -1,0 +1,13 @@
+ericforum_domain: eric-forum.eu
+ericforum_redirect_domains:
+  - www.eric-forum.eu
+
+ericforum_collaborator: "{{ vault_ericforum_collaborator }}"
+ericforum_collaborator_keys: "{{ vault_wordpress_ericforum_additional_ssh_keys }}"
+
+user_conf:
+  create_users:
+    - "{{ admin_jonathan }}"
+    - "{{ admin_robert }}"
+root_keys: "{{ (vault_fsicos4_vms_root_keys.splitlines() | select('search', ' root@fsicos4$') | list
+  + vault_jonathan_ssh.splitlines()) | join('\n') }}"

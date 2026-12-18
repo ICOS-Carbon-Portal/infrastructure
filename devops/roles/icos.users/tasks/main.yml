@@ -6,7 +6,7 @@
     shell: "{{ item.shell | default(omit) }}"
     groups: "{{ item.groups | default(omit) }}"
     # If item.groups is specified, append defaults to true.
-    append: "{{ item.groups | default(false) | bool }}"
+    append: "{{ item.groups is defined }}"
   loop: "{{ user_conf.create_users | default([]) }}"
 
 - name: Install public key
@@ -32,5 +32,11 @@
     name: "{{ item.name }}"
     # Also remove directories associated with user.
     remove: "{{ item.remove | default(omit) }}"
+    state: absent
+  loop: "{{ user_conf.remove_users | default([]) }}"
+
+- name: Remove sudo rule
+  file:
+    path: /etc/sudoers.d/{{ item.name }}
     state: absent
   loop: "{{ user_conf.remove_users | default([]) }}"

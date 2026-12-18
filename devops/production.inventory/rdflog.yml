@@ -20,8 +20,9 @@ pgrep_rdflog:
   vars:
     pgrep_name: rdflog
     pgrep_peer_user: pgrepuser
-    pgrep_peer_host: fsicos2
-    pgrep_peer_port: "{{ rdflog_ext_port }}"
+    # An address: the replicas don't resolve *.nebula.
+    pgrep_peer_host: "{{ hostvars['fsicos2'].nebula_ip }}"
+    pgrep_peer_port: 2345
     pgrep_peer_pass: "{{ vault_rdflog_rep_pass }}"
     pgrep_peer_cert: roles/icos.rdflog/files/server.crt
   hosts:
@@ -29,3 +30,29 @@ pgrep_rdflog:
       pgrep_peer_slot: cdb
     pgrep1:
       pgrep_peer_slot: fsicos3
+
+# Replicas of the SITES rdflog (vm-rdflog.yml); pgrep_rdflog's vars apply too.
+pgrep_sites_rdflog:
+  hosts:
+    pgrep1:
+
+# Replicas running PostgreSQL itself (icos.pgreplica) in an LXD container.
+pgreplica_server:
+  hosts:
+    icos1:
+      pgreplica_vm_name: pgrep3
+
+pgreplica:
+  vars:
+    pgreplica_peer_user: pgrepuser
+    pgreplica_peer_pass: "{{ vault_rdflog_rep_pass }}"
+    pgreplica_peer_cert: roles/icos.rdflog/files/server.crt
+  hosts:
+    pgrep3:
+      pgreplica_clusters:
+        - name: sites
+          version: 15
+          port: 5433
+          peer_host: "{{ hostvars['fsicos4-sites'].nebula_ip }}"
+          peer_port: 2345
+          slot: pgrep3

@@ -10,18 +10,16 @@ all:
     cpdata_icos_domain: data.icos-cp.eu
     cpdata_sites_domain: data.fieldsites.se
 
+    # nginx server names. The SITES names are served by sites.inventory.
     cpauth_domains:
       - "{{ cpauth_icos_domain }}"
-      - "{{ cpauth_sites_domain }}"
       - "{{ cpauth_cities_domain }}"
 
     cpmeta_domains:
       - "{{ cpmeta_icos_domain }}"
-      - "{{ cpmeta_sites_domain }}"
 
     cpdata_domains:
       - "{{ cpdata_icos_domain }}"
-      - "{{ cpdata_sites_domain }}"
 
     doi_domains:
       - doi.icos-cp.eu

@@ -36,6 +36,22 @@
       changed: false
   when: not sentry_manage_url_prefix
 
+- name: Configure Sentry Slack integration
+  lineinfile:
+    path: "{{ sentry_home }}/sentry/config.yml"
+    regexp: '^#?\s*{{ item.key | regex_escape }}:'
+    line: "{{ item.key }}: '{{ item.value }}'"
+  loop:
+    - key: slack.client-id
+      value: "{{ sentry_slack_client_id }}"
+    - key: slack.client-secret
+      value: "{{ sentry_slack_client_secret }}"
+    - key: slack.signing-secret
+      value: "{{ sentry_slack_signing_secret }}"
+  no_log: true
+  diff: false
+  register: sentry_config_slack
+
 - name: Configure Sentry nginx bind address
   lineinfile:
     path: "{{ sentry_home }}/.env"
@@ -65,6 +81,7 @@
     not sentry_compose_file.stat.exists or
     sentry_git.changed or
     sentry_config_url.changed or
+    sentry_config_slack.changed or
     sentry_config_bind.changed
   register: sentry_install
 

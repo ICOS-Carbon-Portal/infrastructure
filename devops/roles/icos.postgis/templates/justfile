@@ -5,7 +5,7 @@
 
 # run the timer backup script manually
 backup-run:
-    bbclient/timer/bbclient-postgis
+    bbclient/timer/bbclient-(( postgis_bbclient_name ))
 
 # show last backup for each repo
 backup-last:
@@ -13,4 +13,4 @@ backup-last:
     while read repo; do
         echo -n "$repo -- "
         BORG_REPO="$repo" bbclient/bin/borg list --last 1
-    done < bbclient/repos
+    done < <(grep -v '^#' bbclient/repos)

@@ -12,6 +12,10 @@ icos play vm-fsicos4-sentry sentry
 
 Set `sentry_run_install=true` to force the upstream installer to run without changing the tag.
 
+## Slack integration
+
+The role writes the Slack app's credentials into `sentry/config.yml` from `vault_sentry_slack_client_id`, `vault_sentry_slack_client_secret` and `vault_sentry_slack_signing_secret`. A change re-runs the installer, which restarts Sentry with the new values.
+
 ## Backup
 
 `tasks/backup.yml` installs a systemd timer using `icos.bbclient2`. The backup is intentionally cold:
