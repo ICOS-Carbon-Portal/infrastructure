@@ -8,7 +8,6 @@ import sbtbuildinfo.BuildInfoPlugin
 
 import scala.sys.process.Process
 
-
 object IcosCpSbtDeployPlugin extends AutoPlugin {
 
 	override def trigger = noTrigger
@@ -38,9 +37,6 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 	import BuildInfoPlugin.autoImport._
 
 	private val sentryUploadProp = "cp.deploy.sentryUpload"
-
-	// The inventories whose deployments report to Sentry
-	private val sentryInventories = Set("production", "sites")
 
 	private def ansibleDir: File = new java.io.File("../infrastructure/devops/").getCanonicalFile
 
@@ -109,7 +105,8 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 				(true, Seq("production"))
 		}
 
-		val shouldUploadToSentry = (!check && inventories.exists(sentryInventories)).toString
+		// Every deployment reports to Sentry, so every real one uploads its source maps
+		val shouldUploadToSentry = (!check).toString
 		System.setProperty(sentryUploadProp, shouldUploadToSentry)
 
 		deployTask(check, inventories)
