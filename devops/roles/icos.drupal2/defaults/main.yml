@@ -1,8 +1,8 @@
 drupal_home: /docker/drupal
 drupal_http_port: 80
 
-drupal_version: "10.6"
-drupal_php_version: "8.3"
+drupal_version: "11.4"
+drupal_php_version: "8.4"
 # fsicos2 runs 11.6, a short-term release. Sites are moved with
 # mariadb-dump/import, so the new VM can start on the current LTS.
 drupal_mariadb_image: mariadb:11.8
