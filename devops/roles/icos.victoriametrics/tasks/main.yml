@@ -8,6 +8,45 @@
     - grafana/provisioning
     - grafana/provisioning/datasources
 
+# Provisioned dashboards for the core services (cpmeta etc.). Grafana rereads
+# the dashboard files by itself, changes to the provisioning files restart it
+# through a label in docker-compose.yml.
+- name: Install core services dashboards and their dashboard provider
+  tags: grafana_dashboards
+  copy:
+    src: grafana
+    dest: "{{ vm_home }}/"
+    directory_mode: "0755"
+    mode: "0644"
+
+# copy doesn't remove files that were removed from files/grafana, and Grafana
+# keeps showing the dashboards of the files that are left. Remove every
+# dashboard on the host that is no longer in files/grafana/dashboards.
+- name: Find installed dashboards
+  tags: grafana_dashboards
+  find:
+    paths: "{{ vm_home }}/grafana/dashboards"
+    patterns: "*.json"
+    recurse: true
+  register: _vm_installed_dashboards
+
+- name: Remove dashboards that were removed from the role
+  tags: grafana_dashboards
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop: >-
+    {{ _vm_installed_dashboards.files | map(attribute='path')
+       | reject('in', _vm_repo_dashboards) | list }}
+  vars:
+    _vm_dash_dir: "{{ vm_home }}/grafana/dashboards/"
+    _vm_repo_dashboards: >-
+      {{ query('community.general.filetree', 'grafana/dashboards')
+         | selectattr('state', 'eq', 'file')
+         | map(attribute='path')
+         | map('regex_replace', '^', _vm_dash_dir)
+         | list }}
+
 - name: Install the core services datasource
   template:
     src: core-datasource.yml
