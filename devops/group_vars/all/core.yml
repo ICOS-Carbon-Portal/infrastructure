@@ -17,3 +17,6 @@ postgis_container_name: postgis
 rdflog_container_name: rdflog
 
 activity_log_ignore_ips: ["127.0.0.1", "130.235.98.79", "130.235.98.177", "130.235.98.81", "130.235.98.184", "130.235.99.156", "130.235.147.17", "83.253.16.56"]
+
+# Tells Sentry which deployment an error comes from: the inventory's name, like "production" or "icos-staging"
+sentry_environment: "{{ inventory_dir | basename | regex_replace('\\.inventory$', '') }}"
