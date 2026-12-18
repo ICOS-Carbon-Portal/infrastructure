@@ -5,7 +5,11 @@ After=network.target
 [Service]
 Type=simple
 User={{ cpdata_user }}
+{% if cpdata_jmx_exporter_enable | bool %}
+ExecStart={{ java_path }} {{ jmx_exporter_javaagent }} -jar cpdata.jar
+{% else %}
 ExecStart={{ java_path }} -jar cpdata.jar
+{% endif %}
 Restart=always
 RestartSec=30
 WorkingDirectory=/home/{{ cpdata_user }}

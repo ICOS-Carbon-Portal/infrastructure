@@ -14,6 +14,19 @@
   tags: cpmeta_backup
   when: cpmeta_backup_enable | default(False)
 
+# Needs vmagent on the host, installed by core.yml (core_vmagent_enable) or,
+# where it monitors the host as well, by prom-vmagent.yml.
+- name: Add cpmeta's JVM metrics to vmagent
+  tags: cpmeta_vmagent
+  when: cpmeta_jmx_exporter_enable | bool
+  import_role:
+    name: icos.jmx_exporter
+    tasks_from: vmagent.yml
+  vars:
+    jmx_exporter_name: cpmeta
+    jmx_exporter_port: "{{ cpmeta_jmx_exporter_port }}"
+    jmx_exporter_service: cpmeta-app
+
 - import_tasks: populate.yml
   tags:
     - cpmeta_populate

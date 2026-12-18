@@ -1,8 +1,4 @@
-- name: Add systemd service
-  template:
-    src: cpdata.service
-    dest: /etc/systemd/system/cpdata.service
-  register: _service
+- import_tasks: service.yml
 
 - name: Copy jarfile
   copy:

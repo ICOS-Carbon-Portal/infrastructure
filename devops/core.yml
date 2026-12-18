@@ -94,6 +94,10 @@
       tags: postgis
 
     - role: icos.restheart
+    # Metrics are scraped by vmagent and sent to victoriametrics on cdb.
+    - role: icos.vmagent
+      tags: vmagent
+      when: core_vmagent_enable | default(False)
     - role: icos.cpmeta
     - role: icos.cpdata
     - role: icos.cpauth
