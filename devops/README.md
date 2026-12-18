@@ -8,62 +8,26 @@ for testing.
 
 ## Core service monitoring
 
-Core services are monitored with the victoriametrics/Grafana stack on cdb (see
-`docs/prometheus.md`). On a core host with `cpmeta_jmx_exporter_enable: true`
-(test-fs4 and production), vmagent scrapes the
-[JMX exporter](https://github.com/prometheus/jmx_exporter) Java agent every 15
-seconds, on loopback only. The agent is loaded into cpmeta via `-javaagent` in
-its systemd unit and serves JVM and process metrics (job `cpmeta-jvm`, label
-`service="cpmeta-app"`) on `cpmeta_jmx_exporter_port`, for the "JVM" dashboard. cpmeta's own
-`/metrics` endpoint is not used. The JMX agent defaults to on where
-`core_vmagent_enable: true` makes `core.yml` install vmagent (test-fs4).
-Production's fsicos2 already gets vmagent from `prom-vmagent.yml`, so it leaves
-`core_vmagent_enable` off and sets `cpmeta_jmx_exporter_enable: true`
-instead; the `cpmeta_vmagent` tag then only adds the scrape config.
+cpmeta and cpdata expose JVM metrics through the
+[JMX exporter](https://github.com/prometheus/jmx_exporter) agent. vmagent
+scrapes them and sends them to <https://prom.icos-cp.eu> for the "JVM"
+dashboard. Each deployment must set `metrics_env` (e.g. `test-fs4`).
 
-cpdata works the same way with the `cpdata_*` equivalents
-(`cpdata_jmx_exporter_enable`, port `cpdata_jmx_exporter_port` (9098), job
-`cpdata-jvm`, label `service="cpdata-app"`, tags `cpdata_setup`,
-`cpdata_restart` and `cpdata_vmagent`). Both use `roles/icos.jmx_exporter`,
-which installs one agent jar in `/opt/jmx_exporter` with a config per
-service, and adds a service's scrape job to vmagent. To add another Java
-service, import it in the service's role the way `icos.cpdata` does (setup,
-systemd unit and vmagent tasks), with its own port.
+Enable it with `core_vmagent_enable: true` (test-fs4), or with
+`cpmeta_jmx_exporter_enable` and `cpdata_jmx_exporter_enable` where vmagent
+comes from `prom-vmagent.yml` (production).
 
-vmagent remote-writes the metrics to <https://prom.icos-cp.eu>.
-Each such deployment must also set `metrics_env` (e.g. `production`,
-`staging`, `test-fs4`), in `all.vars` so that both the core host and the core
-server see it. It has no default, and becomes the `env` label on every
-service's metrics and the `env` field of the logs that vector sends, which
-tells the deployments apart in the dashboards.
-Run the playbook from `devops/`:
-
-```sh
-ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_vmagent core.yml
-```
-
-Adding or changing the JMX agent changes cpmeta's systemd unit, so it also
-needs the setup and restart tags:
+Deploy on test-fs4:
 
 ```sh
 ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
+ansible-playbook -i test-fs4.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 
-In production (no `vmagent` tag, see above), check first that nothing listens
-on `cpmeta_jmx_exporter_port` (9097) on fsicos2: if the agent can't bind it,
-cpmeta doesn't start. `cpmeta_setup` alone only installs the new unit, the
-agent is loaded at the next cpmeta restart, which `cpmeta_restart` does
-(through readonly mode):
+Deploy in production (`cpdata_restart` makes cpdata briefly unavailable):
 
 ```sh
 ansible-playbook -i production.inventory -t cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
-```
-
-For cpdata, check port 9098 the same way. `cpdata_restart` restarts cpdata
-directly (no readonly mode), so cpdata is briefly unavailable:
-
-```sh
-ansible-playbook -i test-fs4.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ansible-playbook -i production.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 
