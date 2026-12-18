@@ -60,10 +60,15 @@ all:
       vars:
         coreapp_bind_addr: 0.0.0.0
 
-        # vmagent - remote-writes cpmeta and cpdata JVM metrics to victoriametrics on cdb
+        # vmagent - remote-writes cpmeta and cpdata JVM metrics to
+        # victoriametrics on cdb
         core_vmagent_enable: true
         vmagent_remote: "https://prom.icos-cp.eu/api/v1/write"
         vmagent_auth: "{{ vault_vmagent_auth }}"
+
+        # JMX exporter in cpmeta and cpdata, scraped by the vmagent above,
+        # for the "JVM" dashboard
+        core_jmx_exporter_enable: true
 
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"

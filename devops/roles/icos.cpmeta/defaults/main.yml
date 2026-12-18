@@ -25,9 +25,9 @@ cpmeta_port: 9094
 
 # JVM metrics (heap, GC, threads, process) from the JMX exporter Java agent
 # (roles/icos.jmx_exporter), on its own loopback port. Scraped by the local
-# vmagent, so only enabled where vmagent is. Set it explicitly where vmagent
-# comes from prom-vmagent.yml instead (production).
-cpmeta_jmx_exporter_enable: "{{ core_vmagent_enable | default(false) }}"
+# vmagent, so only enable it together with core_vmagent_enable. Shared with
+# the cpdata role: the agent is either on in both or in neither.
+core_jmx_exporter_enable: false
 cpmeta_jmx_exporter_port: 9097
 
 

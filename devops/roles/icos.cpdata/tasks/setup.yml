@@ -17,7 +17,7 @@
     dest: /etc/logrotate.d/etc-facade
 
 - name: Install the JMX exporter Java agent
-  when: cpdata_jmx_exporter_enable | bool
+  when: core_jmx_exporter_enable | bool
   import_role:
     name: icos.jmx_exporter
   vars:

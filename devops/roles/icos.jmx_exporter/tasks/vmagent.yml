@@ -1,7 +1,7 @@
 # Let the local vmagent scrape the agent of service jmx_exporter_name, and
 # remote-write the metrics to victoriametrics on cdb, where the "JVM"
 # dashboard in Grafana reads them. Needs vmagent on the host, installed by
-# core.yml (core_vmagent_enable) or by prom-vmagent.yml.
+# core.yml (core_vmagent_enable).
 - name: Check that the metrics environment label is set
   assert:
     that: metrics_env is defined and metrics_env | length > 0

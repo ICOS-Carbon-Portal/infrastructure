@@ -94,7 +94,9 @@
       tags: postgis
 
     - role: icos.restheart
-    # Metrics are scraped by vmagent and sent to victoriametrics on cdb.
+    # Metrics are scraped by vmagent and sent to victoriametrics on cdb. Only
+    # vmagent itself; physical hosts in vmagent_hosts also get host
+    # monitoring from prom-vmagent.yml.
     - role: icos.vmagent
       tags: vmagent
       when: core_vmagent_enable | default(False)

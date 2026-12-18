@@ -13,9 +13,10 @@ cpmeta and cpdata expose JVM metrics through the
 scrapes them and sends them to <https://prom.icos-cp.eu> for the "JVM"
 dashboard. Each deployment must set `metrics_env` (e.g. `test-fs4`).
 
-Enable it with `core_vmagent_enable: true` (test-fs4), or with
-`cpmeta_jmx_exporter_enable` and `cpdata_jmx_exporter_enable` where vmagent
-comes from `prom-vmagent.yml` (production).
+Enable it with `core_vmagent_enable: true` (`core.yml` installs vmagent) and
+`core_jmx_exporter_enable: true` (loads the agent into cpmeta and cpdata).
+vmagent also needs `vmagent_remote` and `vmagent_auth`; on hosts in
+`vmagent_hosts` (fsicos2) they come from `production.inventory/prometheus.yml`.
 
 Deploy on test-fs4:
 
@@ -27,7 +28,7 @@ ansible-playbook -i test-fs4.inventory -t cpdata_setup,cpdata_restart,cpdata_vma
 Deploy in production (`cpdata_restart` makes cpdata briefly unavailable):
 
 ```sh
-ansible-playbook -i production.inventory -t cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
+ansible-playbook -i production.inventory -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
 ansible-playbook -i production.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 

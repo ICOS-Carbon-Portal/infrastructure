@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=simple
 User={{ cpmeta_user }}
-{% if cpmeta_jmx_exporter_enable | bool %}
+{% if core_jmx_exporter_enable | bool %}
 ExecStart={{ java_path }} {{ jmx_exporter_javaagent }} -jar cpmeta.jar
 {% else %}
 ExecStart={{ java_path }} -jar cpmeta.jar

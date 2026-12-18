@@ -48,11 +48,15 @@ all:
       vars:
         coreapp_bind_addr: 127.0.0.1
 
-        # JMX exporter in cpmeta and cpdata, scraped by the vmagent that
-        # prom-vmagent.yml installs on fsicos2 (so core_vmagent_enable stays
-        # off here), for the "JVM" dashboard
-        cpmeta_jmx_exporter_enable: true
-        cpdata_jmx_exporter_enable: true
+        # vmagent - remote-writes cpmeta and cpdata JVM metrics to
+        # victoriametrics on cdb. fsicos2 is also in vmagent_hosts, so
+        # prom-vmagent.yml manages the same vmagent (with the same vars from
+        # prometheus.yml) and adds host monitoring.
+        core_vmagent_enable: true
+
+        # JMX exporter in cpmeta and cpdata, scraped by the vmagent above,
+        # for the "JVM" dashboard
+        core_jmx_exporter_enable: true
 
         # cpmeta - application
         cpmeta_filestorage_target: /disk/data/metaAppStorage
