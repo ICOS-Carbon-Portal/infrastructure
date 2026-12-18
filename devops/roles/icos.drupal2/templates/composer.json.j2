@@ -13,6 +13,9 @@
     "require": {
         "composer/installers": "^2.2",
         {{ '"drupal/bartik": "^1.0",'                   if "bartik" in drupal_modules }}
+{#  ^ on purpose: an update run (drupal_update=true) moves core to the latest
+    minor, which can be newer than the image tag. Core lives in the vendor
+    and web volumes; the image only provides PHP. #}
         "drupal/core-composer-scaffold": "^{{ drupal_version }}",
         "drupal/core-recommended": "^{{ drupal_version }}",
         "drupal/coffee": "^2.0",
