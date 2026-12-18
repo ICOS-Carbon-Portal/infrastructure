@@ -3,9 +3,9 @@
 # Sites are defined in production.inventory/host_vars/fsicos4-drupal/main.yml.
 #
 #   icos play vm-fsicos4-drupal                       # everything
-#   icos play vm-fsicos4-drupal drupal -e '{"drupal_only": ["otctest"]}'
-#   icos play vm-fsicos4-drupal drupal -e drupal_update=true
-#   icos play vm-fsicos4-drupal caddy                 # fsicos4 routing only
+#   icos play vm-fsicos4-drupal -t drupal -e '{"drupal_only": ["otctest"]}'
+#   icos play vm-fsicos4-drupal -t drupal -e drupal_update=true
+#   icos play vm-fsicos4-drupal -t caddy               # fsicos4 routing only
 
 - hosts: fsicos4
   vars:
