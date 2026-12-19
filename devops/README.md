@@ -11,25 +11,22 @@ for testing.
 cpmeta and cpdata expose JVM metrics through the
 [JMX exporter](https://github.com/prometheus/jmx_exporter) agent. vmagent
 scrapes them and sends them to <https://prom.icos-cp.eu> for the "JVM"
-dashboard. Each deployment must set `metrics_env` (e.g. `test-fs4`).
+dashboard. Set `metrics_env` in the inventory's `all.vars` to label the
+deployment in Grafana.
 
-Enable it with `core_vmagent_enable: true` (`core.yml` installs vmagent) and
-`core_jmx_exporter_enable: true` (loads the agent into cpmeta and cpdata).
-vmagent also needs `vmagent_remote` and `vmagent_auth`; on hosts in
-`vmagent_hosts` (fsicos2) they come from `production.inventory/prometheus.yml`.
+For `core_host`, set `core_vmagent_enable: true` to install vmagent from
+`core.yml` and `core_jmx_exporter_enable: true` to enable the exporter in
+cpmeta and cpdata. Provide `vmagent_remote` and `vmagent_auth` through the
+inventory. Hosts in `vmagent_hosts` can share these settings with
+`prom-vmagent.yml` for host monitoring.
 
-Deploy on test-fs4:
+From `devops/`, set `inventory` to the inventory directory for the target
+deployment and run the playbook.
 
+Example deployment for `cpmeta` and `cpdata`
 ```sh
-ansible-playbook -i test-fs4.inventory -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
-ansible-playbook -i test-fs4.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
-```
-
-Deploy in production (`cpdata_restart` makes cpdata briefly unavailable):
-
-```sh
-ansible-playbook -i production.inventory -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
-ansible-playbook -i production.inventory -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
+ansible-playbook -i <inventory> -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
+ansible-playbook -i <inventory> -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
 ```
 
 ## Deploying Drupal websites
