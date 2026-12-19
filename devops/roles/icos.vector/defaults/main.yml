@@ -1,0 +1,123 @@
+# Vector (https://vector.dev) sends logs to VictoriaLogs on cdb, where Grafana
+# reads them: a few fields of each request from Caddy's JSON access logs (the
+# "Core services" dashboards list recent requests), and the journal of systemd
+# units such as cpmeta (searchable in Grafana's Explore).
+
+vector_config_dir: /etc/vector
+
+# Several inventories can ship logs from the same host (fsicos4 runs Caddy for
+# both test-fs4 and SITES), each writes {{ vector_name }}.yaml in
+# vector_config_dir. Set it like caddy_name.
+# vector_name: core-test-fs4
+
+# Access logs to ship. By default Caddy's JSON access log ("format json");
+# with "format: nginx" the JSON log written by the cpmeta/cpdata nginx configs
+# when cpmeta_nginx_vector_log/cpdata_nginx_vector_log is set. Example:
+#   vector_caddy_logs:
+#     - path: /var/log/caddy/test-meta.log
+#       service: cpmeta
+#     - path: /var/log/nginx/cpmeta.vector.log
+#       service: cpmeta
+#       format: nginx
+vector_caddy_logs: []
+
+# Rules that put the access log requests of a service into an endpoint_group
+# field, for dashboards that show counts and durations per kind of endpoint.
+# The first rule matching the path (regex on the path without the query
+# string) and method (any if methods is absent) wins, unmatched requests get
+# "other". Services without rules get no endpoint_group. Regexes must not
+# contain single quotes.
+#
+# cpdata's groups follow the routes in the data repo's Main.scala. Uploads and
+# downloads share /objects, so the upload methods are matched first. API
+# routes come before the web apps whose prefixes they share (/netcdf/,
+# /stats/api/, /portal/tabular). Requests that nginx answers itself in
+# production (/static/stilt/) are "other".
+vector_endpoint_groups:
+  cpdata:
+    - group: ingestion
+      methods: [PUT, OPTIONS]
+      path: '^/objects(/[^/]*)?/?$'
+    - group: ingestion
+      methods: [POST]
+      path: '^/objects/[^/]+/?$'
+    - group: ingestion
+      path: '^/(tryingest|upload/etc(/.*)?)$'
+    - group: downloads
+      path: '^/(objects|collections)(/.*)?$'
+    - group: tabular
+      path: '^/(csv(/.*)?|cpb(/.*)?|portal/tabular)$'
+    - group: previews
+      path: '^/(netcdf/(listNetCdfFiles|listDates|listVariables|getSlice|getCrossSection)|zip/.*)$'
+    - group: download_stats
+      path: '^/(stats/api(/.*)?|logExternalDownload)$'
+    - group: session
+      path: '^/(whoami|logout|licence|licence_accept)$'
+    - group: operations
+      path: '^/(buildInfo|integrityControl(/.*)?)$'
+    - group: web_apps
+      path: '^/((netcdf|portal|dygraph-light|stats|etcfacade|map-graph|dashboard|lastDownloads|imagezipview)(/.*)?|robots\.txt)?$'
+  # cpmeta's groups follow the routes in the meta repo's src/main/scala/routes
+  # (MainRoute.scala). upload is metadata registration, upload completion and
+  # metaflow table uploads (POST) with the GET helpers the upload clients use.
+  # landing_pages are the object and collection pages (HTML, or JSON etc. by
+  # content negotiation), metadata their files by extension (.json, .ttl,
+  # .iso.xml, ...), /dtodownload and the other linked data. The labeling and
+  # metadata entry (/edit/) APIs come before the web apps that share their
+  # prefixes. curation is DOI drafts and the metadata entry API, operations
+  # includes /admin/.
+  cpmeta:
+    - group: sparql
+      path: '^/sparql/?$'
+    - group: upload
+      path: '^/upload(/.*)?$'
+    - group: landing_pages
+      path: '^/(objects|collections)/[^/]+/?$'
+    - group: metadata
+      path: '^/((objects|collections)/[^/]+/.+|(resources|ontologies|files)(/.*)?|dtodownload)$'
+    - group: labeling
+      path: '^/labeling/(save|updatestatus|saveuserinfo|fileupload|filedeletion|testemailing|userinfo|filepack/.*|labelingHistory(\.csv)?)$'
+    - group: curation
+      path: '^/(dois/.*|edit/.+/(getExposedClasses|listIndividuals|getIndividualsSparql|getIndividual|checkIfUriIsFree|getRangeValues|applyupdates|performreplacement|createIndividual|deleteIndividual))$'
+    - group: sitemaps
+      path: '^/(([a-zA-Z]{2}-)?data-|collections-|documents-)?sitemap\.xml$'
+    - group: session
+      path: '^/(whoami|logout)$'
+    - group: operations
+      path: '^/(buildInfo|admin(/.*)?)$'
+    - group: web_apps
+      path: '^/((uploadgui|uploadguidev|edit|labeling|sparqlclient|station)(/.*)?|robots\.txt)$'
+
+# cpmeta's SPARQL queries (GET /sparql?query=... and the bodies of POST
+# /sparql) go into the sparql_query field of the access log entries, cut to
+# this many characters (with sparql_query_truncated set). The POST bodies are
+# only in the logs where the proxy logs them: the _vector_sparql log_format
+# in roles/icos.cpmeta/templates/cpmeta.conf (nginx), or
+#   log_append <sparql_body {http.request.body}
+# for POST /sparql in the Caddy config (see test-fs4.inventory/core.yml).
+vector_sparql_query_max_chars: 65536
+
+# systemd units whose journal (the application's stdout/stderr) to ship, with
+# the given service. Logback lines and their continuations are grouped within
+# each journal stream and service invocation. Give unit names without
+# ".service". Example:
+#   vector_journald_units:
+#     - unit: cpmeta
+#       service: cpmeta-app
+vector_journald_units: []
+
+# VictoriaLogs, behind the Caddy proxy for prom.icos-cp.eu on cdb. It only
+# accepts writes from the IPs in the icosip snippet of prom-victoriametrics.yml.
+vector_vlogs_url: https://prom.icos-cp.eu/vlogs
+vector_vlogs_auth: "{{ vault_vmagent_auth }}"
+
+# Memory limits for the vector service (systemd MemoryHigh/MemoryMax). Vector
+# normally uses well under 100 MB; the limits keep a backlog or a long
+# VictoriaLogs outage from affecting the applications on the host. Above
+# MemoryHigh the kernel reclaims memory aggressively, at MemoryMax vector is
+# killed by the OOM killer and restarted by systemd.
+vector_memory_high: 384M
+vector_memory_max: 512M
+
+# Should we upgrade to the latest release?
+vector_upgrade: "{{ upgrade_everything | default(False) | bool }}"

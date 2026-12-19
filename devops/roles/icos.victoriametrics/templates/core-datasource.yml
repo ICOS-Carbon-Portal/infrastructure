@@ -1,0 +1,24 @@
+# Datasources for the provisioned core-services dashboards. Their uids are
+# referenced from roles/icos.victoriametrics/files/grafana/dashboards/core-services/*.json.
+apiVersion: 1
+
+datasources:
+  - name: Core services
+    uid: core-victoriametrics
+    type: prometheus
+    access: proxy
+    url: http://victoriametrics:{{ vm_vm_port }}
+    isDefault: false
+    editable: false
+    jsonData:
+      # The scrape interval of the core service jobs.
+      timeInterval: 15s
+
+  # Access logs of the core services, shipped by vector (roles/icos.vector).
+  - name: Core services logs
+    uid: core-victorialogs
+    type: victoriametrics-logs-datasource
+    access: proxy
+    url: http://victorialogs:9428
+    isDefault: false
+    editable: false

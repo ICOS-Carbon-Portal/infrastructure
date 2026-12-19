@@ -58,6 +58,14 @@ all:
         # for the "JVM" dashboard
         core_jmx_exporter_enable: true
 
+        # vector - sends the cpmeta and cpdata journals to VictoriaLogs on cdb
+        core_vector_app_enable: true
+        vector_journald_units:
+          - unit: cpmeta
+            service: cpmeta-app
+          - unit: cpdata
+            service: cpdata-app
+
         # cpmeta - application
         cpmeta_filestorage_target: /disk/data/metaAppStorage
         cpmeta_backup_enable: true
@@ -67,6 +75,9 @@ all:
         
         rdflog_backup_enable: true
         rdflog_postgres_version: 10
+        # postgres_exporter, scraped by the vmagent above, for the "RDF log"
+        # dashboard
+        rdflog_metrics_enable: true
 
         # cpdata - application
         cpdata_filestorage_target: /disk/data/dataAppStorage
@@ -117,10 +128,24 @@ all:
         # cpmeta - proxy
         cpmeta_certbot_name: meta.icos-cp.eu
         cpmeta_nginxsite_name: cpmeta
+        # JSON access log that vector ships (vector_caddy_logs below)
+        cpmeta_nginx_vector_log: true
+
+        # vector - sends the meta and data access logs to VictoriaLogs on cdb
+        core_vector_enable: true
+        vector_caddy_logs:
+          - path: /var/log/nginx/cpmeta.vector.log
+            service: cpmeta
+            format: nginx
+          - path: /var/log/nginx/cpdata.vector.log
+            service: cpdata
+            format: nginx
 
         # cpdata - proxy
         cpdata_certbot_name: data.icos-cp.eu
         cpdata_nginxsite_name: cpdata
+        # JSON access log that vector ships (vector_caddy_logs above)
+        cpdata_nginx_vector_log: true
 
         # cpauth - proxy
         cpauth_certbot_name: cpauth.icos-cp.eu

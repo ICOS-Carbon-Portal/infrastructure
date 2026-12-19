@@ -1,0 +1,295 @@
+# {{ ansible_managed }}
+#
+# Ship the logs of {{ vector_name }} to VictoriaLogs:
+{% if vector_caddy_logs %}
+# - Caddy access logs. Only the fields below are sent, client IPs, headers and
+#   user agents stay on this host. The query of SPARQL requests is sent.
+{% endif %}
+{% if vector_journald_units %}
+# - The journal (stdout/stderr) of the systemd units
+#   {{ vector_journald_units | map(attribute='unit') | join(', ') }}, with
+#   multiline entries (stack traces) joined into one.
+{% endif %}
+#
+# Vector loads every file in this directory into one topology, so component
+# names are prefixed with the name of the file.
+
+{% macro vlogs_sink(input, stream_fields) %}
+  {{ input }}_victorialogs:
+    type: http
+    inputs: [{{ input }}]
+    # https://docs.victoriametrics.com/victorialogs/data-ingestion/vector/
+    uri: "{{ vector_vlogs_url }}/insert/jsonline?_stream_fields={{ stream_fields }}&_msg_field=message&_time_field=timestamp"
+    method: post
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    auth:
+      strategy: basic
+      # Vector expands $VAR in its configuration, "$$" is a literal "$".
+      user: {{ vector_vlogs_auth.username | replace('$', '$$') | to_json }}
+      password: {{ vector_vlogs_auth.password | replace('$', '$$') | to_json }}
+    healthcheck:
+      enabled: false
+{% endmacro %}
+sources:
+{% if vector_caddy_logs %}
+  {{ vector_name }}_caddy:
+    type: file
+    include:
+{% for log in vector_caddy_logs %}
+      - {{ log.path }}
+{% endfor %}
+{% endif %}
+{% if vector_journald_units %}
+  {{ vector_name }}_journald:
+    type: journald
+    # Unit names without a "." get ".service" appended.
+    include_units: {{ vector_journald_units | map(attribute='unit') | list | to_json }}
+    # Without a checkpoint (the first start), begin at the current end of the
+    # journal instead of sending everything since boot. Later starts resume
+    # from the checkpoint in data_dir.
+    since_now: true
+{% endif %}
+
+transforms:
+{% if vector_caddy_logs %}
+  {{ vector_name }}_access:
+    type: remap
+    inputs: [{{ vector_name }}_caddy]
+    # Skip lines that aren't access log entries instead of sending them.
+    drop_on_abort: true
+    drop_on_error: true
+    reroute_dropped: false
+    source: |
+      services = {{ vector_caddy_logs | items2dict(key_name='path', value_name='service') | to_json }}
+      formats = {{ dict(vector_caddy_logs | map(attribute='path') | zip(vector_caddy_logs | map(attribute='format', default='caddy'))) | to_json }}
+      file = string!(.file)
+      log = object!(parse_json!(.message))
+      # Bring both formats to the same fields. Durations are in seconds,
+      # size is the response body and request_size the bytes received (only
+      # in logs that have it: Caddy's bytes_read is the request body, nginx's
+      # request_length includes the request line and headers).
+      r = if get!(formats, [file]) == "nginx" {
+        # The *_vector log_format in roles/icos.cpmeta/templates/cpmeta.conf
+        # and roles/icos.cpdata/templates/cpdata.conf.
+        {
+          "ts": to_float!(log.ts),
+          "host": log.host,
+          "method": log.method,
+          "uri": log.uri,
+          "status": log.status,
+          "duration": to_float!(log.request_time),
+          "size": log.size,
+          "request_size": log.request_size,
+          "request_id": log.request_id,
+          # Only in cpmeta's _vector_sparql format (location /sparql).
+          "content_type": log.content_type,
+          "sparql_body": log.sparql_body,
+          # Only in cpmeta's _vector_upload format (location /upload).
+          "upload_body": log.upload_body,
+        }
+      } else {
+        if log.msg != "handled request" { abort }
+        request = object!(log.request)
+        {
+          "ts": float!(log.ts),
+          "host": request.host,
+          "method": request.method,
+          "uri": request.uri,
+          "status": log.status,
+          "duration": float!(log.duration),
+          "size": log.size,
+          "request_size": log.bytes_read,
+          "request_id": log.request_id,
+          "content_type": request.headers."Content-Type"[0],
+          # Added with "log_append <sparql_body {http.request.body}" for
+          # POST /sparql in the Caddy config (needs Caddy 2.11 or later).
+          "sparql_body": log.sparql_body,
+          # Added with "log_append <upload_body {http.request.body}" for
+          # POST /upload in the Caddy config.
+          "upload_body": log.upload_body,
+        }
+      }
+      method = string!(r.method)
+      uri = string!(r.uri)
+      path = string!(split(uri, "?", limit: 2)[0])
+      status = int!(r.status)
+      service = string!(get!(services, [file]))
+      # vector_endpoint_groups, first matching rule.
+      endpoint_group = null
+{% for svc, rules in vector_endpoint_groups.items() if rules and svc in (vector_caddy_logs | map(attribute='service') | list) %}
+      if service == {{ svc | to_json }} {
+        endpoint_group = "other"
+{% for rule in rules %}
+        {{ 'if' if loop.first else '} else if' }} match(path, r'{{ rule.path }}'){% if rule.methods is defined %} && includes({{ rule.methods | to_json }}, method){% endif %} {
+          endpoint_group = {{ rule.group | to_json }}
+{% endfor %}
+        }
+      }
+{% endfor %}
+      . = {
+        "timestamp": from_unix_timestamp!(to_int(r.ts * 1000000), unit: "microseconds"),
+        "message": method + " " + uri + " " + to_string(status),
+        "service": service,
+        "env": {{ metrics_env | to_json }},
+        "domain": string!(r.host),
+        "method": method,
+        "path": path,
+        "uri": uri,
+        "status": status,
+        "duration_ms": round(r.duration * 1000, precision: 1),
+        "size": r.size,
+        "request_id": r.request_id,
+      }
+      if is_integer(r.request_size) {
+        .request_size = r.request_size
+      }
+      if endpoint_group != null {
+        .endpoint_group = endpoint_group
+      }
+      # The SPARQL query of /sparql requests: the query parameter of a GET,
+      # or the body of a POST, either form encoded (query=...) or the raw
+      # query (application/sparql-query). Truncated so that the entry stays
+      # well below VictoriaLogs' line size limit.
+      if match(path, r'^/sparql/?$') {
+        query = null
+        body = string(r.sparql_body) ?? ""
+        if body != "" {
+          if starts_with(downcase(string(r.content_type) ?? ""), "application/x-www-form-urlencoded") {
+            query = parse_query_string(body).query
+          } else {
+            query = body
+          }
+        } else if contains(uri, "?") {
+          query = parse_query_string(string!(split(uri, "?", limit: 2)[1])).query
+        }
+        # A repeated parameter gives an array, keep the first.
+        if is_array(query) {
+          query = query[0]
+        }
+        if is_string(query) && query != "" {
+          query = string!(query)
+          if strlen(query) > {{ vector_sparql_query_max_chars }} {
+            query = truncate(query, {{ vector_sparql_query_max_chars }})
+            .sparql_query_truncated = true
+          }
+          .sparql_query = query
+        }
+      }
+      # The id of the data or document object, as in its landing page
+      # /objects/<id>: the first 24 characters of the base64url SHA-256
+      # (Sha256Sum.id in cpmeta). The same for both steps of an upload, so
+      # that they can be matched:
+      # - cpmeta POST /upload: from hashSum in the metadata JSON. Only the id
+      #   is sent, not the metadata.
+      # - cpdata PUT/POST /objects/<hash>: from the path, where clients use
+      #   the id or the full hash.
+      # The hash can be hex, base64 or base64url, as cpmeta accepts.
+      hash = ""
+      if service == "cpmeta" && method == "POST" && path == "/upload" {
+        meta = object(parse_json(string(r.upload_body) ?? "") ?? {}) ?? {}
+        hash = string(meta.hashSum) ?? ""
+      } else if service == "cpdata" && includes(["PUT", "POST"], method) {
+        if match(path, r'^/objects/[^/]+/?$') {
+          hash = string(split(path, "/")[2]) ?? ""
+        }
+      }
+      if match(hash, r'^[A-Za-z0-9_-]{24}$') {
+        .object_id = hash
+      } else {
+        bytes = ""
+        if strlen(hash) == 64 {
+          bytes = decode_base16(hash) ?? ""
+        } else if strlen(hash) == 43 || strlen(hash) == 44 {
+          # cpmeta writes base64 without padding.
+          hash = replace(hash, "=", "") + "="
+          bytes = decode_base64(hash, charset: "url_safe") ?? decode_base64(hash) ?? ""
+        }
+        # Empty if the hash didn't decode, otherwise always the 32 bytes of
+        # the SHA-256 (the lengths are checked above).
+        if bytes != "" {
+          .object_id = slice!(encode_base64(bytes, padding: false, charset: "url_safe"), 0, 24)
+        }
+      }
+{% endif %}
+{% if vector_journald_units %}
+  {{ vector_name }}_app:
+    type: remap
+    inputs: [{{ vector_name }}_journald]
+    drop_on_error: true
+    reroute_dropped: false
+    # Keep only the fields we ship and the IDs needed for multiline grouping.
+    source: |
+      services = {{ vector_journald_units | items2dict(key_name='unit', value_name='service') | to_json }}
+      unit = replace(string(._SYSTEMD_UNIT) ?? "", r'\.service$', "")
+      message = string(.message) ?? ""
+      event = {
+        "timestamp": .timestamp,
+        "message": message,
+        "service": string(get(services, [unit]) ?? null) ?? unit,
+        "env": {{ metrics_env | to_json }},
+        "host": .host,
+        "unit": unit,
+        "journal_stream_id": string(._STREAM_ID) ?? "",
+        "journal_invocation_id": string(._SYSTEMD_INVOCATION_ID) ?? "",
+      }
+      # Logback lines ("<date> <time> LEVEL [Logger] ..."), other lines (JVM
+      # output, stack traces) are sent without level and logger.
+      line, err = parse_regex(message, r'^\S+ \S+ (?P<level>[A-Z]+)\s+\[(?P<logger>[^\]]*)\]')
+      if err == null {
+        event.level = line.level
+        event.logger = line.logger
+      }
+      # cpmeta's request id, the same as request_id in the access log. Logged
+      # as "[requestId=<id>] " (logback MDC) on every line logged while
+      # handling the request, or by older cpmeta builds only in the
+      # "... request <id> completed ..." lines.
+      req, err = parse_regex(message, r'\[requestId=(?P<id>[A-Za-z0-9._-]{1,64})\] ')
+      if err != null {
+        req, err = parse_regex(message, r'request (?P<id>[A-Za-z0-9._-]{1,64}) completed with status')
+      }
+      if err == null {
+        event.request_id = req.id
+      }
+      . = event
+
+  # Native journal records and other entries without a stream ID pass through.
+  {{ vector_name }}_app_streams:
+    type: route
+    inputs: [{{ vector_name }}_app]
+    route:
+      stream: .journal_stream_id != ""
+
+  # Each logback header starts a new entry. Unprefixed output on the same
+  # stream can be appended until the next header or a flush.
+  {{ vector_name }}_app_multiline:
+    type: reduce
+    inputs: [{{ vector_name }}_app_streams.stream]
+    group_by: [host, unit, journal_stream_id, journal_invocation_id]
+    starts_when: exists(.level)
+    # Send an entry once no line has been added to it for this long, or once
+    # it has this many lines.
+    expire_after_ms: 2000
+    max_events: 500
+    merge_strategies:
+      message: concat_newline
+      # Keep the time of the first line, without adding a timestamp_end.
+      timestamp: discard
+
+  {{ vector_name }}_app_ready:
+    type: remap
+    inputs: [{{ vector_name }}_app_multiline, {{ vector_name }}_app_streams._unmatched]
+    source: |
+      del(.journal_stream_id)
+      del(.journal_invocation_id)
+{% endif %}
+
+sinks:
+{% if vector_caddy_logs %}
+{{ vlogs_sink(vector_name ~ '_access', 'service,env,domain') }}
+{%- endif %}
+{% if vector_journald_units %}
+{{ vlogs_sink(vector_name ~ '_app_ready', 'service,env,host') }}
+{%- endif %}

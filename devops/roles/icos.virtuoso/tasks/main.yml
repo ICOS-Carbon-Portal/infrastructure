@@ -28,3 +28,10 @@
     project_src: "{{ virtuoso_home }}"
     state: restarted
   when: _virtuoso_ini.changed or _virtuoso_compose.changed
+
+# Needs vmagent on the host, installed by core.yml (core_vmagent_enable).
+- import_tasks: metrics.yml
+  tags: virtuoso_metrics
+  when: virtuoso_metrics_enable | bool
+  vars:
+    _virtuoso_metrics_url: "http://{{ virtuoso_bind_addr }}:{{ virtuoso_http_port }}{{ virtuoso_metrics_path }}"
