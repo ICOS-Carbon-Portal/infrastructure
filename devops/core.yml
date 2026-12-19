@@ -136,5 +136,17 @@
       tags: virtuoso
       when: virtuoso_enable | default(False)
 
+  post_tasks:
+    # postgres_exporter for the "RDF log" dashboard, scraped by the vmagent
+    # installed above (core_vmagent_enable).
+    - name: Add rdflog's PostgreSQL metrics to vmagent
+      tags:
+        - rdflog
+        - rdflog_metrics
+      import_role:
+        name: icos.rdflog
+        tasks_from: metrics.yml
+      when: rdflog_metrics_enable | default(False)
+
 
 # After this playbook has ran, deploy the jar-files of cpmeta, cpdata and (if needed) cpauth and doi using sbt

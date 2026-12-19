@@ -75,6 +75,9 @@ all:
         
         rdflog_backup_enable: true
         rdflog_postgres_version: 10
+        # postgres_exporter, scraped by the vmagent above, for the "RDF log"
+        # dashboard
+        rdflog_metrics_enable: true
 
         # cpdata - application
         cpdata_filestorage_target: /disk/data/dataAppStorage

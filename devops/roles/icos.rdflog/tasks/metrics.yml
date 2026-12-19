@@ -1,0 +1,159 @@
+# Serve the statistics of the rdflog PostgreSQL in the Prometheus format with
+# postgres_exporter, and let the local vmagent scrape them and remote-write
+# them to victoriametrics on cdb, for the "RDF log" dashboard. Run from
+# core.yml after vmagent is installed (core_vmagent_enable).
+- name: Check the metrics settings
+  assert:
+    that:
+      - metrics_env is defined and metrics_env | length > 0
+      - rdflog_metrics_pass is defined and rdflog_metrics_pass | length > 0
+      # It is dollar-quoted with this tag below.
+      - "'$rdflog_metrics_pass$' not in rdflog_metrics_pass"
+    fail_msg: >-
+      Set metrics_env in the inventory (the "env" label that the Grafana
+      dashboards use to tell deployments apart), and vault_rdflog_metrics_pass
+      in the vault (the password of the {{ rdflog_metrics_user }} role).
+
+# Both kinds of rdflog container (barebones.yml and docker-compose.yml) trust
+# local connections. Their superuser is POSTGRES_USER, or postgres if unset.
+- name: Wait for rdflog to accept queries
+  command:
+    argv:
+      - docker
+      - exec
+      - rdflog
+      - sh
+      - -c
+      - exec psql -U "${POSTGRES_USER:-postgres}" -d "$1" -Atc 'select 1'
+      - sh
+      - "{{ rdflog_db_name }}"
+  register: _rdflog_metrics_ready
+  until: _rdflog_metrics_ready.rc == 0
+  retries: 12
+  delay: 5
+  changed_when: false
+
+# pg_monitor can read all statistics (including the state of other users'
+# sessions) but no data. Replicas get the role through replication.
+- name: Create the metrics role
+  command:
+    argv:
+      - docker
+      - exec
+      - -i
+      - rdflog
+      - sh
+      - -c
+      - exec psql -U "${POSTGRES_USER:-postgres}" -d "$1" -v ON_ERROR_STOP=1 -At
+      - sh
+      - "{{ rdflog_db_name }}"
+    # The password is dollar-quoted, which psql and PostgreSQL take verbatim.
+    stdin: |
+      select exists (select 1 from pg_roles where rolname = '{{ rdflog_metrics_user }}') as had_role \gset
+      \if :had_role
+        alter role {{ rdflog_metrics_user }} with login nosuperuser
+          password $rdflog_metrics_pass${{ rdflog_metrics_pass }}$rdflog_metrics_pass$;
+      \else
+        create role {{ rdflog_metrics_user }} with login
+          password $rdflog_metrics_pass${{ rdflog_metrics_pass }}$rdflog_metrics_pass$;
+        select 'created';
+      \endif
+      select not pg_has_role('{{ rdflog_metrics_user }}', 'pg_monitor', 'member') as need_grant \gset
+      \if :need_grant
+        grant pg_monitor to {{ rdflog_metrics_user }};
+        select 'granted';
+      \endif
+      -- A stuck scrape must not hold on to connections or locks.
+      alter role {{ rdflog_metrics_user }} connection limit 3;
+      alter role {{ rdflog_metrics_user }} set statement_timeout = '10s';
+      alter role {{ rdflog_metrics_user }} set lock_timeout = '2s';
+  register: _rdflog_metrics_role
+  changed_when: "'created' in _rdflog_metrics_role.stdout or 'granted' in _rdflog_metrics_role.stdout"
+  no_log: true
+
+- name: Create the directory of the exporter's credentials
+  file:
+    path: "{{ rdflog_home }}/metrics"
+    state: directory
+    mode: "0700"
+
+# Read by the exporter, which runs as nobody, from bind mounts.
+- name: Install the exporter's credentials
+  copy:
+    dest: "{{ rdflog_home }}/metrics/{{ item.name }}"
+    content: "{{ item.content }}"
+    owner: "65534"
+    group: "65534"
+    mode: "0400"
+  loop:
+    - name: user
+      content: "{{ rdflog_metrics_user }}"
+    - name: pass
+      content: "{{ rdflog_metrics_pass }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _rdflog_metrics_creds
+  no_log: true
+
+# On the host network, to reach rdflog's published port and to listen on the
+# host's loopback only.
+- name: Start postgres_exporter
+  community.docker.docker_container:
+    name: rdflog-exporter
+    image: "{{ rdflog_metrics_image }}"
+    state: started
+    restart: "{{ _rdflog_metrics_creds.changed }}"
+    restart_policy: always
+    network_mode: host
+    volumes:
+      - "{{ rdflog_home }}/metrics/user:/etc/rdflog-exporter/user:ro"
+      - "{{ rdflog_home }}/metrics/pass:/etc/rdflog-exporter/pass:ro"
+      - /etc/localtime:/etc/localtime:ro
+    command:
+      - --web.listen-address=127.0.0.1:{{ rdflog_metrics_port }}
+      # Not rdflog_db_name: each scrape runs some 25 transactions in the
+      # database it connects to, which would swamp cpmeta's in the dashboard.
+      # The statistics are of the whole server, except the per-table ones.
+      - --datasource.uri=127.0.0.1:{{ rdflog_db_port }}/postgres?sslmode=disable
+      - --datasource.user-file=/etc/rdflog-exporter/user
+      - --datasource.pass-file=/etc/rdflog-exporter/pass
+      # Only the tables of the database connected to, which has none.
+      - --no-collector.stat_user_tables
+      - --no-collector.statio_user_tables
+      # The old built-in queries duplicate the collectors' pg_stat_activity.
+      - --disable-default-metrics
+      # Its query needs PostgreSQL 13 or later.
+      - --no-collector.stat_progress_vacuum
+      # pg_postmaster_start_time_seconds, for the uptime.
+      - --collector.postmaster
+      - --web.disable-exporter-metrics
+
+- name: Check that the exporter reads rdflog's statistics
+  uri:
+    url: "http://127.0.0.1:{{ rdflog_metrics_port }}/metrics"
+    return_content: true
+  register: _rdflog_metrics_check
+  until: _rdflog_metrics_check is not failed
+  retries: 12
+  delay: 5
+  failed_when: >-
+    _rdflog_metrics_check.status != 200
+    or not (_rdflog_metrics_check.content is search('(?m)^pg_up 1$'))
+
+- name: Add rdflog to the local vmagent installation
+  include_role:
+    name: icos.vmagent
+    tasks_from: add_config
+  vars:
+    vmagent_config_dest: rdflog.yaml
+    vmagent_config_content: |
+      - job_name: rdflog
+        # The dashboard uses rate() windows sized for 15 s scrapes.
+        scrape_interval: 15s
+        static_configs:
+        - targets:
+          - 127.0.0.1:{{ rdflog_metrics_port }}
+          labels:
+            instance: {{ inventory_hostname_short }}
+            env: {{ metrics_env }}
+            service: rdflog

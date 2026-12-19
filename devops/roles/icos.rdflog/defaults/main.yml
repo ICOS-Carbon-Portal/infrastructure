@@ -13,3 +13,18 @@ rdflog_rep_pass: "{{ vault_rdflog_rep_pass }}"
 # host's firewall must also limit the published port.
 rdflog_replication_enable: false
 rdflog_replication_cidr: 100.100.4.0/22
+
+# Prometheus metrics (tasks/metrics.yml, run from core.yml): postgres_exporter
+# reads PostgreSQL's statistics as rdflog_metrics_user and serves them on
+# 127.0.0.1:rdflog_metrics_port, and the local vmagent scrapes them for the
+# "RDF log" dashboard. Needs vmagent on the host (core_vmagent_enable) and
+# metrics_env in the inventory.
+rdflog_metrics_enable: false
+rdflog_metrics_port: 9187
+# Tested against PostgreSQL 10 and 18; check the collectors in
+# pg_scrape_collector_success when changing it.
+rdflog_metrics_image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+# Login role with pg_monitor (read access to the statistics only), created by
+# metrics.yml. Streaming replicas get it too.
+rdflog_metrics_user: rdflog_metrics
+rdflog_metrics_pass: "{{ vault_rdflog_metrics_pass }}"

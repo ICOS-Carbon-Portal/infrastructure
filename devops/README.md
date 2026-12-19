@@ -176,6 +176,40 @@ page buffers and query memory instead:
 ansible-playbook -i test-fs4.inventory -t virtuoso_metrics core.yml
 ```
 
+The "RDF log" dashboard shows the PostgreSQL database where cpmeta logs its RDF
+updates (`roles/icos.rdflog`, test-fs4 and production): uptime, connections by
+state, user and application, the oldest open transaction, waiting queries and
+locks, commits, rollbacks and the rollback share, rows written, reads and the
+cache hit ratio, deadlocks, checkpoints, the database and WAL size, whether
+each replica (replication slot) is streaming and how much WAL the primary
+keeps for it, and the lines in cpmeta's log that mention PostgreSQL, SQL
+exceptions or the RDF log. With `rdflog_metrics_enable: true`, `core.yml`
+creates a login role `rdflog_metrics` with `pg_monitor` (statistics only, no
+data; it reaches the replicas through replication) and runs
+[postgres_exporter](https://github.com/prometheus-community/postgres_exporter)
+in the container `rdflog-exporter`, on the host network and listening on
+`127.0.0.1:9187` (`rdflog_metrics_port`). The local vmagent scrapes it every
+15 s, labelled with `metrics_env` and `service="rdflog"`. The exporter
+connects to the `postgres` database rather than `rdflog`, so that its own
+queries (some 25 transactions per scrape) don't show up as commits of
+`rdflog`; the statistics are of the whole server, but this leaves out the
+per-table ones. Its version is pinned in `rdflog_metrics_image` and was tested
+against PostgreSQL 10 and 18. Set `vault_rdflog_metrics_pass` in the vault
+first:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t rdflog_metrics core.yml
+ansible-playbook -i production.inventory -t rdflog_metrics core.yml
+```
+
+PostgreSQL counts transactions and rows per database, not per client: commits
+of `rdflog` include the backup's `pg_dump` and cpmeta's reads when it rebuilds
+its RDF store, and rows inserted include those of transactions that were
+rolled back. A write that PostgreSQL rejects counts as a rollback (also a
+single failing statement outside an explicit transaction); one that doesn't
+reach it, e.g. while it is down, only shows up as an error from the PostgreSQL
+driver in cpmeta's log.
+
 Removing a dashboard's file removes it from cdb (the "Remove obsolete core
 services dashboards" task, add the file there), but as the provider has
 `disableDeletion: true`, Grafana only stops provisioning it: delete the

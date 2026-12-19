@@ -103,6 +103,9 @@ all:
         postgis_hostname: 127.0.0.1
 
         rdflog_postgres_version: 10
+        # postgres_exporter, scraped by the vmagent above, for the "RDF log"
+        # dashboard
+        rdflog_metrics_enable: true
 
         cpauth_envries:
           - name: ICOS
