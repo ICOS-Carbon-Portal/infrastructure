@@ -5,6 +5,10 @@ Provision our monitoring stack, which is a Prometheus stack consisting of:
   and remote-write destination for vmagent
 * vmagent - one on each host. Scrapes the local targets for metrics and
   remote-writes them to victoriametrics
+* victorialogs - log database from the same project. Stores the access logs of
+  the core services, sent by vector
+* vector - reads Caddy access logs on a core server and sends them to
+  victorialogs
 * grafana - frontend visualizer and alertmanager.
 
 ## victoriametrics
@@ -21,6 +25,14 @@ It runs as a docker-compose project on cdb.
 Part of the Victoriametrics project. We have one running on each host. It's
 responsible for scraping targets on the host and then forwarding the metrics to
 victoriametrics.
+
+## victorialogs and vector
+Victorialogs stores the Caddy access logs of the core services for 14 days, so
+that Grafana can list recent requests with their request IDs. It runs in the
+same docker-compose stack on cdb and accepts writes through
+`https://prom.icos-cp.eu/vlogs/insert/`. Vector runs on the core server
+(fsicos4), reads the logs and sends a few fields of each request. See
+`devops/README.md`.
 
 ## grafana
 Used for visualizations of the metrics. It also has alert capability by way of
@@ -60,7 +72,17 @@ nextcloud <--> fileshare
 subgraph promhost[cdb]
   victoriametrics[/victoriametrics/]
   grafana[/grafana/]
+  victorialogs[/victorialogs/]
 end
+
+subgraph corehost[fsicos4]
+  caddy[/caddy access log/]
+  vector
+end
+
+vector -- reads --> caddy
+vector -- writes --> victorialogs
+grafana -- reads --> victorialogs
 
 grafana -- reads --> victoriametrics
 vmagent1 -- writes --> victoriametrics

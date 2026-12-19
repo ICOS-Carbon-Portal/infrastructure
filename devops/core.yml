@@ -17,6 +17,22 @@
         caddy_conf: "{{ core_caddy_conf }}"
       when: core_proxy | default('nginx') == 'caddy'
 
+    # Access logs are sent to VictoriaLogs on cdb for the "Core services"
+    # dashboards in Grafana.
+    - name: Ship core access logs with vector
+      tags:
+        - vector
+        - core_vector
+      import_role:
+        name: icos.vector
+      vars:
+        # Kept as core_caddy_name where it exists (the file name on fsicos4).
+        vector_name: "{{ core_caddy_name | default('core-proxy-' ~ metrics_env) }}"
+        # Shipped by the core_host play below (production has fsicos2 in both
+        # groups).
+        vector_journald_units: []
+      when: core_vector_enable | default(false)
+
     - name: Setup cpmeta proxy
       tags:
         - proxy
@@ -100,6 +116,17 @@
     - role: icos.vmagent
       tags: vmagent
       when: core_vmagent_enable | default(False)
+    # The journal of the applications (vector_journald_units) is sent to
+    # VictoriaLogs on cdb, where it can be searched in Grafana.
+    - role: icos.vector
+      tags:
+        - vector
+        - core_vector_app
+      vars:
+        vector_name: "core-app-{{ metrics_env }}"
+        # Shipped by the core_server play above.
+        vector_caddy_logs: []
+      when: core_vector_app_enable | default(False)
     - role: icos.cpmeta
     - role: icos.cpdata
     - role: icos.cpauth

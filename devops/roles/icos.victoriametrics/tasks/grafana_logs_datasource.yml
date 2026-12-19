@@ -1,0 +1,39 @@
+# The VictoriaLogs datasource plugin for Grafana, used by the "Core services
+# logs" datasource. It is installed before Grafana starts so that the
+# provisioned datasource finds it.
+# https://github.com/VictoriaMetrics/victorialogs-datasource
+
+- when: grafana_logs_datasource_version is not defined
+  run_once: true
+  check_mode: false
+  delegate_to: localhost
+  delegate_facts: true
+  block:
+
+  - name: Find the latest release of victorialogs-datasource
+    github_release:
+      user: VictoriaMetrics
+      repo: victorialogs-datasource
+      action: latest_release
+    register: gh
+
+  - name: Set grafana_logs_datasource_version fact
+    set_fact:
+      grafana_logs_datasource_version: "{{ gh.tag.lstrip('v') }}"
+      cacheable: true
+
+- name: Create grafana plugin directory
+  file:
+    path: "{{ vm_graf_plugins }}"
+    state: directory
+
+- name: Install victorialogs grafana datasource
+  unarchive:
+    src: "https://github.com/VictoriaMetrics/victorialogs-datasource/releases/download/v{{ hostvars.localhost.grafana_logs_datasource_version }}/victoriametrics-logs-datasource-v{{ hostvars.localhost.grafana_logs_datasource_version }}.zip"
+    dest: "{{ vm_graf_plugins }}"
+    remote_src: true
+    creates: >-
+      {{omit if vm_upgrade else vm_graf_plugins + '/victoriametrics-logs-datasource'}}
+  diff: false
+  # Grafana only loads plugins when it starts.
+  notify: restart grafana

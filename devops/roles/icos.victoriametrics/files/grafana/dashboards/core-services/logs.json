@@ -1,0 +1,188 @@
+{
+  "uid": "logs",
+  "title": "Logs",
+  "description": "Application log of a service (the systemd journal of its unit), shipped by vector to VictoriaLogs.",
+  "tags": [
+    "logs",
+    "cpmeta",
+    "cpdata"
+  ],
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "15s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "schemaVersion": 41,
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "Service",
+        "description": "Service, from vector_journald_units (the service field of the journal logs that vector sends)",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "core-victorialogs"
+        },
+        "definition": "service values of unit:*",
+        "query": {
+          "type": "fieldValue",
+          "field": "service",
+          "query": "unit:*",
+          "limit": 100,
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "env",
+        "label": "Environment",
+        "description": "Deployment, from the metrics_env inventory variable (the env field of the logs that vector sends)",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "core-victorialogs"
+        },
+        "definition": "env values of {service=\"$service\"}",
+        "query": {
+          "type": "fieldValue",
+          "field": "env",
+          "query": "{service=\"$service\"}",
+          "limit": 100,
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": []
+      },
+      {
+        "name": "level",
+        "label": "Level",
+        "description": "Log levels to show, from the level field that vector parses from logback lines. All also shows the entries without a level (e.g. JVM output), any other selection hides them.",
+        "type": "query",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "core-victorialogs"
+        },
+        "definition": "level values of {service=\"$service\", env=\"$env\"}",
+        "query": {
+          "type": "fieldValue",
+          "field": "level",
+          "query": "{service=\"$service\", env=\"$env\"} level:*",
+          "limit": 100,
+          "refId": "VictoriaLogsVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      },
+      {
+        "name": "search",
+        "label": "Search",
+        "type": "textbox",
+        "description": "LogsQL filters, e.g. words, \"a phrase\", level:=ERROR or request_id:=\"<id>\"",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "logs",
+      "title": "$service log",
+      "description": "The journal of the service, newest first. A multiline entry (e.g. with a stack trace) shows its first line and \"(+N lines)\", click it to see the whole entry in the full_message field. Filter on log level with the Level dropdown (All also includes entries without a level), and with the Search box above, which takes LogsQL filters, e.g. words, \"a phrase\", level:=ERROR or request_id:=\"<id>\". For cpmeta, click a time in the recent-request tables of the SPARQL and Metadata upload dashboards to see the log around that request.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 30
+      },
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "core-victorialogs"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "core-victorialogs"
+          },
+          "editorMode": "code",
+          "queryType": "instant",
+          "expr": "{service=\"$service\", env=\"$env\"} level:~\"^(?:${level:regex})$\" $search | format if (_msg:~`\\n`) \"<_msg>\" as full_message | copy _msg as _nl | replace_regexp (`[^\\n]+`, ``) at _nl | len(_nl) as _extra | extract_regexp if (_msg:~`\\n`) `^(?P<_first>[^\\n]*)` from _msg | format if (_msg:~`\\n`) \"<_first> (+<_extra> lines)\" as _msg | delete _nl, _extra, _first",
+          "maxLines": 1000
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "showLabels": false,
+        "showCommonLabels": false
+      }
+    }
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "cpmeta"
+      ],
+      "asDropdown": true,
+      "title": "cpmeta",
+      "includeVars": true,
+      "keepTime": true
+    },
+    {
+      "type": "dashboards",
+      "tags": [
+        "cpdata"
+      ],
+      "asDropdown": true,
+      "title": "cpdata",
+      "includeVars": true,
+      "keepTime": true
+    }
+  ]
+}

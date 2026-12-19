@@ -1,0 +1,80 @@
+# Serve Virtuoso's statistics in the Prometheus format on
+# virtuoso_metrics_path, and let the local vmagent scrape them and
+# remote-write them to victoriametrics on cdb, for the "Virtuoso" dashboard.
+- name: Check that the metrics environment label is set
+  assert:
+    that: metrics_env is defined and metrics_env | length > 0
+    fail_msg: >-
+      Set metrics_env in the inventory; it becomes the "env" label that the
+      Grafana dashboards use to tell deployments apart.
+
+# In the database volume, so that isql in the container can read it.
+- name: Copy the SQL of the metrics endpoint
+  template:
+    src: metrics.sql
+    dest: "{{ virtuoso_home }}/volumes/virtuoso.db/metrics.sql"
+    mode: "0600"
+  register: _virtuoso_metrics_sql
+
+# Also catches a recreated database, which won't have the endpoint.
+- name: Check whether Virtuoso serves the metrics
+  uri:
+    url: "{{ _virtuoso_metrics_url }}"
+  register: _virtuoso_metrics_check
+  failed_when: false
+  changed_when: false
+
+# The procedures and the path are stored in the database. Retried until
+# Virtuoso is up after a (re)start. isql exits with 0 on SQL errors, which it
+# prints as "*** Error".
+- name: Install the metrics endpoint
+  command:
+    chdir: "{{ virtuoso_home }}"
+    argv:
+      - docker
+      - compose
+      - exec
+      - -T
+      - virtuoso
+      - sh
+      - -c
+      - isql 1111 dba "$DBA_PASSWORD" VERBOSE=OFF BANNER=OFF ERRORS=STDOUT /database/metrics.sql
+  register: _virtuoso_metrics_install
+  until: _virtuoso_metrics_install is not failed
+  retries: 12
+  delay: 5
+  failed_when: >-
+    _virtuoso_metrics_install.rc != 0
+    or '*** Error' in _virtuoso_metrics_install.stdout
+  when: _virtuoso_metrics_sql.changed or _virtuoso_metrics_check.status != 200
+
+- name: Check that Virtuoso serves the metrics
+  uri:
+    url: "{{ _virtuoso_metrics_url }}"
+    return_content: true
+  register: _virtuoso_metrics_check
+  until: _virtuoso_metrics_check is not failed
+  retries: 12
+  delay: 5
+  failed_when: >-
+    _virtuoso_metrics_check.status != 200
+    or 'virtuoso_info' not in _virtuoso_metrics_check.content
+
+- name: Add Virtuoso to the local vmagent installation
+  include_role:
+    name: icos.vmagent
+    tasks_from: add_config
+  vars:
+    vmagent_config_dest: virtuoso.yaml
+    vmagent_config_content: |
+      - job_name: virtuoso
+        # The dashboard uses rate() windows sized for 15 s scrapes.
+        scrape_interval: 15s
+        metrics_path: {{ virtuoso_metrics_path }}
+        static_configs:
+        - targets:
+          - {{ virtuoso_bind_addr }}:{{ virtuoso_http_port }}
+          labels:
+            instance: {{ inventory_hostname_short }}
+            env: {{ metrics_env }}
+            service: virtuoso
