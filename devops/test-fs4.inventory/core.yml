@@ -130,7 +130,15 @@ all:
           }
 
           {{ cpmeta_virtuoso_domain }} {
-                  reverse_proxy {{ coreapp_httpproxy_host }}:9095
+                  # Only the exact /sparql path: the rest of Virtuoso's HTTP port
+                  # (e.g. the /conductor admin UI) must not be reachable from outside.
+                  handle /sparql {
+                          reverse_proxy {{ coreapp_httpproxy_host }}:{{ virtuoso_http_port }}
+                  }
+
+                  handle {
+                          respond 404
+                  }
           }
 
           {{ cpauth_icos_domain }} {

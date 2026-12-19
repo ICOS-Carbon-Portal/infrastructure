@@ -1,7 +1,7 @@
 virtuoso_home: "{{ docker_compose_home | default('/docker') }}/virtuoso"
 
-virtuoso_bind_host: http://127.0.0.1
-virtuoso_http_port: 8890
+# virtuoso_bind_addr and virtuoso_http_port (the host address and port) are set in
+# group_vars/all/core.yml, as cpmeta and the core proxy play need them too.
 
 # We are currently using 'dba' user for access from `cpmeta`.
 # TODO: Use specific user with more restricted access for the use-cases of `cpmeta`.
