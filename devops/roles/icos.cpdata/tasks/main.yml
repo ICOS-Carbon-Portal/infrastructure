@@ -10,3 +10,23 @@
   tags:
     - never
     - cpdata_config
+
+# Restart cpdata unconditionally, e.g. to load a changed systemd unit.
+- import_tasks: restart.yml
+  tags:
+    - never
+    - cpdata_restart
+  vars:
+    _restart_needed: true
+
+# Needs vmagent on the host, installed by core.yml (core_vmagent_enable).
+- name: Add cpdata's JVM metrics to vmagent
+  tags: cpdata_vmagent
+  when: core_jmx_exporter_enable | bool
+  import_role:
+    name: icos.jmx_exporter
+    tasks_from: vmagent.yml
+  vars:
+    jmx_exporter_name: cpdata
+    jmx_exporter_port: "{{ cpdata_jmx_exporter_port }}"
+    jmx_exporter_service: cpdata-app

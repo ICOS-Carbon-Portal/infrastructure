@@ -45,6 +45,11 @@ all:
     showCarbonBadge: "false"
     environmentName: "test-fs4"
 
+    # "env" label on the metrics (vmagent on core_host) and logs (vector on
+    # core_host and core_server) of this deployment; selects it in the Grafana
+    # dashboards
+    metrics_env: test-fs4
+
     activity_log_ignore_ips: []
 
   children:
@@ -54,6 +59,16 @@ all:
 
       vars:
         coreapp_bind_addr: 0.0.0.0
+
+        # vmagent - remote-writes cpmeta and cpdata JVM metrics to
+        # victoriametrics on cdb
+        core_vmagent_enable: true
+        vmagent_remote: "https://prom.icos-cp.eu/api/v1/write"
+        vmagent_auth: "{{ vault_vmagent_auth }}"
+
+        # JMX exporter in cpmeta and cpdata, scraped by the vmagent above,
+        # for the "JVM" dashboard
+        core_jmx_exporter_enable: true
 
         # cpmeta - application
         cpmeta_filestorage_target: "{{ cpmeta_home }}/filestorage"

@@ -1,0 +1,23 @@
+# Install the agent jar and the config of service jmx_exporter_name. The agent
+# is loaded at the service's next restart.
+- name: Create the JMX exporter directory
+  file:
+    path: "{{ jmx_exporter_dir }}"
+    state: directory
+
+- name: Download the JMX exporter Java agent
+  get_url:
+    url: "https://github.com/prometheus/jmx_exporter/releases/download/{{ jmx_exporter_version }}/jmx_prometheus_javaagent-{{ jmx_exporter_version }}.jar"
+    dest: "{{ jmx_exporter_jar }}"
+    checksum: "sha256:{{ jmx_exporter_sha256 }}"
+    mode: '0644'
+
+# The agent's built-in JVM and process collectors provide the metrics the
+# "JVM" dashboard uses. Skip MBean scraping, which would only add an unbounded
+# set of library metrics.
+- name: Add the JMX exporter config for {{ jmx_exporter_name }}
+  copy:
+    dest: "{{ jmx_exporter_config }}"
+    mode: '0644'
+    content: |
+      excludeObjectNames: ["*:*"]
