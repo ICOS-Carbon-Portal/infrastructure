@@ -150,7 +150,11 @@ uptime ("Down" when vmagent can't scrape the JMX exporter), requests, 5xx
 share and ERROR lines in the application log of each, cpmeta's SPARQL
 queries and their p95, the p95 of the landing pages and the metadata uploads,
 cpdata's downloads, data sent, object uploads and data received, requests per
-minute by status class, and heap and CPU of both. Click a number or a graph
+minute by status class, and heap and CPU of both. The "RDF log" row has the
+uptime of cpmeta's PostgreSQL, the share of connections used, the oldest open
+transaction, disconnected replicas, commits, the rollback share, rows written,
+the database size and transactions per minute (see the "RDF log" dashboard
+below). Click a number or a graph
 for the dashboard with the details. Those that open "Requests" set its filters
 to match: the 5xx share and a status class in the request graphs set
 "Status", SPARQL, landing pages, uploads and downloads set "Endpoint group"

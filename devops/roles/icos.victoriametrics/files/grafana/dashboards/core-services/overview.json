@@ -1,7 +1,7 @@
 {
   "uid": "overview",
   "title": "Overview",
-  "description": "The most important numbers of the core services cpmeta (metadata) and cpdata (data) in one place: whether they run, traffic, server errors, SPARQL and landing page latency, uploads and downloads, application log errors, heap and CPU. Request numbers come from the proxy access logs (the last 14 days), JVM numbers from the JMX exporters. Click a number or a graph to open the dashboard with the details.",
+  "description": "The most important numbers of the core services cpmeta (metadata) and cpdata (data) in one place: whether they run, traffic, server errors, SPARQL and landing page latency, uploads and downloads, application log errors, heap and CPU, and the health and load of the RDF log (cpmeta's PostgreSQL). Request numbers come from the proxy access logs (the last 14 days), JVM numbers from the JMX exporters, RDF log numbers from postgres_exporter. Click a number or a graph to open the dashboard with the details.",
   "tags": [
     "overview",
     "cpmeta",
@@ -47,6 +47,19 @@
         "multi": false,
         "includeAll": false,
         "current": {},
+        "options": []
+      },
+      {
+        "name": "db",
+        "label": "Database",
+        "description": "The database of the RDF log (rdflog_db_name)",
+        "type": "constant",
+        "query": "rdflog",
+        "hide": 2,
+        "current": {
+          "text": "rdflog",
+          "value": "rdflog"
+        },
         "options": []
       }
     ]
@@ -1975,6 +1988,680 @@
             {
               "title": "Data uploads",
               "url": "/d/uploads/uploads?var-env=${env:percentencode}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 26,
+      "type": "row",
+      "title": "RDF log",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 27,
+      "type": "stat",
+      "title": "Uptime",
+      "description": "Time since the PostgreSQL of the RDF log (where cpmeta logs its RDF updates) started. Down: the exporter can't connect to it, or vmagent can't scrape the exporter. Orange for an hour after a restart.",
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "max((time() - pg_postmaster_start_time_seconds{service=\"rdflog\",env=\"$env\"}) or on() (pg_up{service=\"rdflog\",env=\"$env\"} * 0) or on() (up{service=\"rdflog\",env=\"$env\"} * 0))",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "green",
+                "value": 3600
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "links": [
+            {
+              "title": "RDF log",
+              "url": "/d/rdflog/rdf-log?var-env=${env:percentencode}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 28,
+      "type": "stat",
+      "title": "Connections used",
+      "description": "Client connections to the RDF log's PostgreSQL as a share of those that non-superusers may open (max_connections - superuser_reserved_connections). New connections, also cpmeta's, are refused at 100 %. Orange from 70 %, red from 90 %.",
+      "gridPos": {
+        "x": 3,
+        "y": 28,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum(pg_stat_activity_count{service=\"rdflog\",env=\"$env\",backend_type=\"client backend\"}) / (max(pg_settings_max_connections{service=\"rdflog\",env=\"$env\"}) - max(pg_settings_superuser_reserved_connections{service=\"rdflog\",env=\"$env\"}))",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.7
+              },
+              {
+                "color": "red",
+                "value": 0.9
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "RDF log",
+              "url": "/d/rdflog/rdf-log?var-env=${env:percentencode}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "Oldest transaction",
+      "description": "Age of the oldest open transaction of a client connection to the RDF log. A long transaction holds locks and keeps vacuum from cleaning up; the backup's pg_dump (every 6 hours) holds one for as long as it runs. Orange from 5 minutes, red from 30.",
+      "gridPos": {
+        "x": 6,
+        "y": 28,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "max(pg_stat_activity_max_tx_duration{service=\"rdflog\",env=\"$env\",backend_type=\"client backend\"})",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No data",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 1800
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "RDF log",
+              "url": "/d/rdflog/rdf-log?var-env=${env:percentencode}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 30,
+      "type": "stat",
+      "title": "Disconnected replicas",
+      "description": "Replication slots of the RDF log without a connected replica; the primary keeps the WAL that such a replica hasn't received. 0 where there are no replicas, no value while PostgreSQL is down. Red from 1.",
+      "gridPos": {
+        "x": 9,
+        "y": 28,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "count(pg_replication_slots_slot_is_active{service=\"rdflog\",env=\"$env\"} == 0) or on() ((max(pg_up{service=\"rdflog\",env=\"$env\"}) == 1) * 0)",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "RDF log",
+              "url": "/d/rdflog/rdf-log?var-env=${env:percentencode}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "rdflog transactions",
+      "description": "Committed and rolled back transactions per minute in the rdflog database. cpmeta writes each RDF update in a transaction; the backup's pg_dump (every 6 hours) is one more.",
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum(rate(pg_stat_database_xact_commit{service=\"rdflog\",env=\"$env\",datname=\"$db\"}[$__rate_interval])) * 60",
+          "legendFormat": "commits",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum(rate(pg_stat_database_xact_rollback{service=\"rdflog\",env=\"$env\",datname=\"$db\"}[$__rate_interval])) * 60",
+          "legendFormat": "rollbacks",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "left",
+            "axisLabel": "per minute"
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "links": [
+            {
+              "title": "RDF log",
+              "url": "/d/rdflog/rdf-log?var-env=${env:percentencode}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "commits"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rollbacks"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 31,
+      "type": "stat",
+      "title": "Commits",
+      "description": "Committed transactions in the rdflog database in the selected range: cpmeta's writes (and its reads when it rebuilds its RDF store), and the backup's pg_dump.",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum(increase(pg_stat_database_xact_commit{service=\"rdflog\",env=\"$env\",datname=\"$db\"}[$__range]))",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "links": [
+            {
+              "title": "RDF log",
+              "url": "/d/rdflog/rdf-log?var-env=${env:percentencode}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "Rollback share",
+      "description": "Rolled back transactions as a share of all transactions in the rdflog database in the selected range. A write that PostgreSQL rejects counts as a rollback, as does a transaction that its client aborted. Red from 1 %.",
+      "gridPos": {
+        "x": 3,
+        "y": 32,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum(increase(pg_stat_database_xact_rollback{service=\"rdflog\",env=\"$env\",datname=\"$db\"}[$__range])) / (sum(increase(pg_stat_database_xact_commit{service=\"rdflog\",env=\"$env\",datname=\"$db\"}[$__range])) + sum(increase(pg_stat_database_xact_rollback{service=\"rdflog\",env=\"$env\",datname=\"$db\"}[$__range])))",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No data",
+          "decimals": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.01
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "RDF log",
+              "url": "/d/rdflog/rdf-log?var-env=${env:percentencode}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "Rows written",
+      "description": "Rows inserted, updated and deleted in the rdflog database in the selected range, mostly the RDF updates that cpmeta logs. Includes the rows of transactions that were rolled back.",
+      "gridPos": {
+        "x": 6,
+        "y": 32,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "sum(increase(pg_stat_database_tup_inserted{service=\"rdflog\",env=\"$env\",datname=\"$db\"}[$__range])) + sum(increase(pg_stat_database_tup_updated{service=\"rdflog\",env=\"$env\",datname=\"$db\"}[$__range])) + sum(increase(pg_stat_database_tup_deleted{service=\"rdflog\",env=\"$env\",datname=\"$db\"}[$__range]))",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No data",
+          "decimals": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "links": [
+            {
+              "title": "RDF log",
+              "url": "/d/rdflog/rdf-log?var-env=${env:percentencode}&${__url_time_range}"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto"
+      }
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "Database size",
+      "description": "Size on disk of the rdflog database, with indexes.",
+      "gridPos": {
+        "x": 9,
+        "y": 32,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "core-victoriametrics"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "core-victoriametrics"
+          },
+          "expr": "max(pg_database_size_bytes{service=\"rdflog\",env=\"$env\",datname=\"$db\"})",
+          "legendFormat": "",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "noValue": "No data",
+          "decimals": 1,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "links": [
+            {
+              "title": "RDF log",
+              "url": "/d/rdflog/rdf-log?var-env=${env:percentencode}&${__url_time_range}"
             }
           ]
         },
