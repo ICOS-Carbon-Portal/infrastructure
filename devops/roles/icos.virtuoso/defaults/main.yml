@@ -6,3 +6,12 @@ virtuoso_home: "{{ docker_compose_home | default('/docker') }}/virtuoso"
 # We are currently using 'dba' user for access from `cpmeta`.
 # TODO: Use specific user with more restricted access for the use-cases of `cpmeta`.
 virtuoso_dba_pass: "{{ vault_virtuoso_dba_pass }}"
+
+# Prometheus metrics (tasks/metrics.yml): Virtuoso serves its statistics on
+# virtuoso_metrics_path of its HTTP port, and the local vmagent scrapes them for
+# the "Virtuoso" dashboard. Needs vmagent on the host (core_vmagent_enable) and
+# metrics_env in the inventory.
+virtuoso_metrics_enable: false
+virtuoso_metrics_path: /metrics
+# Disabled Virtuoso user that the path runs as, allowed only to read the metrics.
+virtuoso_metrics_user: METRICS

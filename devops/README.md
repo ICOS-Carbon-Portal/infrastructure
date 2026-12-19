@@ -156,6 +156,26 @@ to match: the 5xx share and a status class in the request graphs set
 "Status", SPARQL, landing pages, uploads and downloads set "Endpoint group"
 (and "Status" to 2xx where the number only counts 2xx).
 
+The "Virtuoso" dashboard shows the Virtuoso triple store (`roles/icos.virtuoso`,
+on test-fs4): uptime, HTTP requests and how many had to queue for one of the
+HTTP threads (`MaxClientConnections`), threads, CPU, page buffers, database
+file size, disk reads and writes, locks and deadlocks. Virtuoso has no
+Prometheus exporter, so with `virtuoso_metrics_enable: true` the role installs
+one in Virtuoso itself (`templates/metrics.sql`, run with `isql` in the
+container): a stored procedure that formats its `sys_stat()` statistics, served
+on `/metrics` of Virtuoso's HTTP port. It runs as the user `METRICS`, which is
+disabled and may only call that procedure. The core proxy only forwards
+`/sparql`, so `/metrics` stays private. The local vmagent (`core_vmagent_enable`)
+scrapes it every 15 s, labelled with `metrics_env` and `service="virtuoso"`. The
+procedure and the path are stored in the database: the role reinstalls them
+when `metrics.sql` changes or `/metrics` doesn't respond (e.g. a new database).
+Virtuoso doesn't report its resident memory to SQL, so the dashboard shows the
+page buffers and query memory instead:
+
+```sh
+ansible-playbook -i test-fs4.inventory -t virtuoso_metrics core.yml
+```
+
 Removing a dashboard's file removes it from cdb (the "Remove obsolete core
 services dashboards" task, add the file there), but as the provider has
 `disableDeletion: true`, Grafana only stops provisioning it: delete the
