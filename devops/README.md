@@ -6,29 +6,6 @@ install software) on our different servers.
 The framework is based around Ansible for provisioning and Vagrant/VirtualBox
 for testing.
 
-## Core service monitoring
-
-cpmeta and cpdata expose JVM metrics through the
-[JMX exporter](https://github.com/prometheus/jmx_exporter) agent. vmagent
-scrapes them and sends them to <https://prom.icos-cp.eu> for the "JVM"
-dashboard. Set `metrics_env` in the inventory's `all.vars` to label the
-deployment in Grafana.
-
-For `core_host`, set `core_vmagent_enable: true` to install vmagent from
-`core.yml` and `core_jmx_exporter_enable: true` to enable the exporter in
-cpmeta and cpdata. Provide `vmagent_remote` and `vmagent_auth` through the
-inventory. Hosts in `vmagent_hosts` can share these settings with
-`prom-vmagent.yml` for host monitoring.
-
-From `devops/`, set `inventory` to the inventory directory for the target
-deployment and run the playbook.
-
-Example deployment for `cpmeta` and `cpdata`
-```sh
-ansible-playbook -i <inventory> -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
-ansible-playbook -i <inventory> -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
-```
-
 ## Deploying Drupal websites
 
 The Drupal playbook requires a `website` parameter. It can be one website short name, a list of short names, or `all`.

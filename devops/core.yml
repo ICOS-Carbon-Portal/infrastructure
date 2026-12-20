@@ -97,6 +97,11 @@
     # Metrics are scraped by vmagent and sent to victoriametrics on cdb. Only
     # vmagent itself; physical hosts in vmagent_hosts also get host
     # monitoring from prom-vmagent.yml.
+    #
+    # Enable cpmeta and cpdata JVM metrics (core_vmagent_enable and
+    # core_jmx_exporter_enable, see the inventory):
+    #   ansible-playbook -i <inventory> -t vmagent,cpmeta_setup,cpmeta_restart,cpmeta_vmagent core.yml
+    #   ansible-playbook -i <inventory> -t cpdata_setup,cpdata_restart,cpdata_vmagent core.yml
     - role: icos.vmagent
       tags: vmagent
       when: core_vmagent_enable | default(False)
