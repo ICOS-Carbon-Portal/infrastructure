@@ -1,4 +1,6 @@
-# Provision physical hosts with vmagent and node_exporter.
+# Provision physical hosts with vmagent, node_exporter and script_exporter
+# (host monitoring). VMs that only send application metrics get just vmagent,
+# e.g. core.yml with core_vmagent_enable.
 #
 # upgrade to latest vmagent:
 # icos play vmagent vmagent -evmagent_upgrade=1 -D

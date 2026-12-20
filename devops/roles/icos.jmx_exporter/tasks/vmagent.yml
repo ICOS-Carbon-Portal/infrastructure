@@ -1,0 +1,31 @@
+# Let the local vmagent scrape the agent of service jmx_exporter_name, and
+# remote-write the metrics to victoriametrics on cdb, where the "JVM"
+# dashboard in Grafana reads them. Needs vmagent on the host, installed by
+# core.yml (core_vmagent_enable).
+- name: Check that the metrics environment label is set
+  assert:
+    that: metrics_env is defined and metrics_env | length > 0
+    fail_msg: >-
+      Set metrics_env in the inventory; it becomes the "env" label that the
+      Grafana dashboards use to tell deployments apart.
+
+- name: Add {{ jmx_exporter_name }} to the local vmagent installation
+  include_role:
+    name: icos.vmagent
+    tasks_from: add_config
+  vars:
+    vmagent_config_dest: "{{ jmx_exporter_name }}.yaml"
+    vmagent_config_content: |
+      - job_name: {{ jmx_exporter_name }}-jvm
+        # The dashboards use rate() windows sized for 15 s scrapes.
+        scrape_interval: 15s
+        metrics_path: /metrics
+        static_configs:
+        - targets:
+          - {{ jmx_exporter_bind_addr }}:{{ jmx_exporter_port }}
+          labels:
+            instance: {{ inventory_hostname_short }}
+            env: {{ metrics_env }}
+            # Picked in the "JVM" dashboard; matches the service label of
+            # the service's log in VictoriaLogs.
+            service: {{ jmx_exporter_service }}

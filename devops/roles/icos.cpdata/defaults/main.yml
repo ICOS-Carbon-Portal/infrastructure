@@ -23,3 +23,10 @@ cpdata_netcdf_folder:
 cpdata_netcdf_preview_folder:
 
 cpdata_jre_package: openjdk-11-jre-headless
+
+# JVM metrics (heap, GC, threads, process) from the JMX exporter Java agent
+# (roles/icos.jmx_exporter), on its own loopback port. Scraped by the local
+# vmagent, so only enable it together with core_vmagent_enable. Shared with
+# the cpmeta role: the agent is either on in both or in neither.
+core_jmx_exporter_enable: false
+cpdata_jmx_exporter_port: 9098

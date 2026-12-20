@@ -27,10 +27,21 @@
     group: "{{ cpmeta_user }}"
     recurse: yes
 
+- name: Install the JMX exporter Java agent
+  when: core_jmx_exporter_enable | bool
+  import_role:
+    name: icos.jmx_exporter
+  vars:
+    jmx_exporter_name: cpmeta
+    jmx_exporter_port: "{{ cpmeta_jmx_exporter_port }}"
+
 - name: Add systemd service
   template:
     src: cpmeta.service
     dest: /etc/systemd/system/cpmeta.service
+  vars:
+    jmx_exporter_name: cpmeta
+    jmx_exporter_port: "{{ cpmeta_jmx_exporter_port }}"
   register: _service
 
 - name: Restart systemd service daemon
