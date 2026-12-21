@@ -8,7 +8,6 @@ import sbtbuildinfo.BuildInfoPlugin
 
 import scala.sys.process.Process
 
-
 object IcosCpSbtDeployPlugin extends AutoPlugin {
 
 	override def trigger = noTrigger
@@ -27,6 +26,9 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 		val cpDeployPermittedInventories = settingKey[Option[Seq[String]]](
 			"Inventories that are permitted to be used with the chosen playbook. If None, all inventories are permitted."
 		)
+		val cpDeployInventoryGroups = settingKey[Map[String, Seq[String]]](
+			"Names that stand for several inventories, which are deployed to one after the other"
+		)
 		val cpDeployInfraBranch = settingKey[String]("The branch of 'infrastructure' repository to execute Ansible against")
 	}
 
@@ -35,6 +37,29 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 	import BuildInfoPlugin.autoImport._
 
 	private val sentryUploadProp = "cp.deploy.sentryUpload"
+
+	private def ansibleDir: File = new java.io.File("../infrastructure/devops/").getCanonicalFile
+
+	/** The inventories that a name given to cpDeploy stands for, after checking that all can be used */
+	private def resolveInventories(
+		name: String, groups: Map[String, Seq[String]], permitted: Option[Seq[String]]
+	): Seq[String] = {
+		val inventories = groups.getOrElse(name, Seq(name))
+
+		val forbidden = inventories.filterNot(inv => permitted.fold(true)(_.contains(inv)))
+		if(!forbidden.isEmpty) sys.error(
+			s"Not enabled for this playbook: ${forbidden.mkString(", ")}. " +
+			s"Permitted inventories are: ${permitted.toSeq.flatten.mkString(", ")}" +
+			(if(groups.isEmpty) "" else s". Groups are: ${groups.keys.toSeq.sorted.mkString(", ")}")
+		)
+
+		// Ansible itself only warns about a missing inventory, and then succeeds without doing anything
+		val missing = inventories.filterNot(inv => new java.io.File(ansibleDir, s"$inv.inventory").exists)
+		if(!missing.isEmpty) sys.error(
+			s"No such inventory in $ansibleDir: ${missing.map(_ + ".inventory").mkString(", ")}"
+		)
+		inventories
+	}
 
 	lazy val gitChecksTask = Def.task {
 		val log = streams.value.log
@@ -52,41 +77,58 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 		}
 	}
 
-	lazy val cpAnsible = Def.inputTask {
+	// Dynamic, so that the checks and the Sentry property come before the build: sbt runs
+	// everything that a plain task takes the .value of before the task's own code.
+	lazy val cpAnsible = Def.inputTaskDyn {
+		gitChecksTask.value
 		val log = streams.value.log
 		val args: Seq[String] = sbt.Def.spaceDelimited().parsed
 
-		val inventories = cpDeployPermittedInventories.value
+		if(!ansibleDir.isDirectory) sys.error("Folder not found: " + ansibleDir)
 
-		val (check, inventory) = args.toList match{
-			case "to" :: inventory :: Nil =>
-				if(inventories.fold(true)(_.contains(inventory))) {
-					log.info(s"Performing a REAL deployment with $inventory inventory")
-					(false, inventory)
-				} else
-					sys.error(s"Inventory '$inventory' is not enabled for this playbook. " +
-						s"Permitted inventories are: ${inventories.toSeq.flatten.mkString(", ")}")
+		val groups = cpDeployInventoryGroups.value
+		val permitted = cpDeployPermittedInventories.value
+
+		val (check, inventories) = args.toList match{
+			case "to" :: name :: Nil =>
+				val invs = resolveInventories(name, groups, permitted)
+				log.info(s"Performing a REAL deployment with inventory ${invs.mkString(", ")}")
+				(false, invs)
+			case "check" :: name :: Nil =>
+				val invs = resolveInventories(name, groups, permitted)
+				log.info(s"Performing a CHECK deployment with inventory ${invs.mkString(", ")}")
+				(true, invs)
 			case _ =>
 				log.warn("Performing a CHECK deployment with 'production' inventory. Use " +
-					"'cpDeploy to <inventory_name>' for a real deployment with <inventory_name> inventory")
-				(true, "production")
+					"'cpDeploy to <inventory_name>' for a real deployment with <inventory_name> inventory, " +
+					"or 'cpDeploy check <inventory_name>' to only check it")
+				(true, Seq("production"))
 		}
+
+		// Every deployment reports to Sentry, so every real one uploads its source maps
+		val shouldUploadToSentry = (!check).toString
+		System.setProperty(sentryUploadProp, shouldUploadToSentry)
+
+		deployTask(check, inventories)
+	}
+
+	private def deployTask(check: Boolean, inventories: Seq[String]) = Def.task {
+		val log = streams.value.log
 
 		// The full path of the "fat" jarfile. The jarfile contains the
 		// entire application and this is the file we will deploy.
-		val shouldUploadToSentry = (!check && inventory == "production").toString
-		System.setProperty(sentryUploadProp, shouldUploadToSentry)
-		val jarPath = try {
-			assembly.value.getAbsolutePath
-		} finally {
-			System.clearProperty(sentryUploadProp)
+		val assemblyResult = assembly.result.value
+		System.clearProperty(sentryUploadProp)
+		val jarPath = assemblyResult match {
+			case Value(jar) => jar.getAbsolutePath
+			case Inc(cause) => throw cause
 		}
 
 		// The name used by Ansible to identify this core service, e.g. 'cpdata', 'cpmeta', 'cpauth'
 		val target = cpDeployTarget.value
 		val playbook = cpDeployPlaybook.value
 
-		val ansibleCmd = Seq(
+		def ansibleCmd(inventory: String) = Seq(
 			"ansible-playbook",
 			// "--check" will make ansible simulate all its actions. It's
 			// only useful when running against the production inventory.
@@ -108,19 +150,28 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 
 		).filterNot(_.isEmpty)
 
-		val ansibleDir = new java.io.File("../infrastructure/devops/").getCanonicalFile
-		val ansiblePath = ansibleDir.getAbsolutePath
-		if(!ansibleDir.exists || !ansibleDir.isDirectory) sys.error("Folder not found: " + ansiblePath)
+		// One run per inventory: they set the same variables for the same groups, so they
+		// cannot be combined. A failure does not keep the others from being deployed to.
+		val exitCodes = inventories.map{inventory =>
+			val cmd = ansibleCmd(inventory)
+			log.info(cmd.mkString("RUNNING:\n", " ", "\nIN DIRECTORY " + ansibleDir))
+			inventory -> Process(cmd, ansibleDir).run(log, false).exitValue()
+		}
 
-		log.info(ansibleCmd.mkString("RUNNING:\n", " ", "\nIN DIRECTORY " + ansiblePath))
-
-		Process(ansibleCmd, ansibleDir).run(log, false).exitValue()
+		val (succeeded, failed) = exitCodes.partition(_._2 == 0)
+		if(inventories.size > 1 && !succeeded.isEmpty)
+			log.info(s"Succeeded: ${succeeded.map(_._1).mkString(", ")}")
+		if(!failed.isEmpty) sys.error(
+			"Failed: " + failed.map{case (inv, code) => s"$inv (exit code $code)"}.mkString(", ")
+		)
+		0
 	}
 
 	override lazy val projectSettings = Seq(
 		cpDeployPlaybook := "core.yml",
 		cpDeployPermittedInventories := None,
-		cpDeploy := cpAnsible.dependsOn(gitChecksTask).evaluated,
+		cpDeployInventoryGroups := Map.empty,
+		cpDeploy := cpAnsible.evaluated,
 		cpDeployPreAssembly := {},
 		cpDeployInfraBranch := "master",
 		assembly := assembly.dependsOn(cpDeployPreAssembly).value,
