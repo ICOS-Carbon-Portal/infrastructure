@@ -1,0 +1,20 @@
+# Record a deploy of service jmx_exporter_service as one sample of
+# core_app_deploy_timestamp_seconds, pushed to the local vmagent, which
+# remote-writes it to victoriametrics on cdb. The "JVM" dashboard shows it as a
+# "Deploys" annotation. Needs vmagent on the host, installed by core.yml
+# (core_vmagent_enable).
+#
+# Vars:
+#   jmx_exporter_service:  "service" label, as in vmagent.yml
+#   jmx_exporter_jar_sha1: checksum of the deployed jar, shown in the annotation
+#
+# A failed push is reported but doesn't fail the deploy.
+- name: Record the deploy of {{ jmx_exporter_service }} in VictoriaMetrics
+  uri:
+    url: "{{ jmx_exporter_vmagent_url }}/api/v1/import/prometheus"
+    method: POST
+    body: >-
+      core_app_deploy_timestamp_seconds{service="{{ jmx_exporter_service }}",env="{{ metrics_env }}",instance="{{ inventory_hostname_short }}",jar_sha1="{{ jmx_exporter_jar_sha1[:12] }}"}
+      {{ now().timestamp() | int }}
+    status_code: [200, 204]
+  ignore_errors: true

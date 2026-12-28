@@ -19,3 +19,6 @@ jmx_exporter_config: "{{ jmx_exporter_dir }}/{{ jmx_exporter_name }}.yaml"
 # The java argument loading the agent, for the service's ExecStart.
 jmx_exporter_javaagent: >-
   -javaagent:{{ jmx_exporter_jar }}={{ jmx_exporter_bind_addr }}:{{ jmx_exporter_port }}:{{ jmx_exporter_config }}
+
+# The local vmagent, which takes the deploy markers (deploy_marker.yml).
+jmx_exporter_vmagent_url: "http://{{ vmagent_listen | default('127.0.0.1:8429') }}"

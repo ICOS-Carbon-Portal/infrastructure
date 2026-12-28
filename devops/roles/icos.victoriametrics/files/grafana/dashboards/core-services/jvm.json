@@ -72,7 +72,36 @@
     ]
   },
   "annotations": {
-    "list": []
+    "list": [
+      {
+        "name": "Restarts",
+        "enable": true,
+        "hide": false,
+        "iconColor": "orange",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "expr": "time() - process_start_time_seconds{service=\"$service\",env=\"$env\"} < step() + 60",
+        "titleFormat": "Restart",
+        "textFormat": "{{instance}}",
+        "tagKeys": "instance"
+      },
+      {
+        "name": "Deploys",
+        "enable": true,
+        "hide": false,
+        "iconColor": "blue",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "expr": "count_over_time(core_app_deploy_timestamp_seconds{service=\"$service\",env=\"$env\"}[1i]) > 0",
+        "titleFormat": "Deploy",
+        "textFormat": "{{instance}}, jar sha1 {{jar_sha1}}",
+        "tagKeys": "instance"
+      }
+    ]
   },
   "links": [
     {

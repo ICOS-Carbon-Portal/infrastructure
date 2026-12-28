@@ -14,6 +14,15 @@
   register: _r
   changed_when: _r.stdout.startswith("removed")
 
+- name: Mark the deploy on the JVM dashboard
+  when: _jarfile.changed and core_jmx_exporter_enable | bool and not ansible_check_mode
+  include_role:
+    name: icos.jmx_exporter
+    tasks_from: deploy_marker.yml
+  vars:
+    jmx_exporter_service: cpmeta-app
+    jmx_exporter_jar_sha1: "{{ _jarfile.checksum }}"
+
 - include_tasks: restart.yml
   vars:
     _restart_needed: "{{ _config.changed or _jarfile.changed }}"

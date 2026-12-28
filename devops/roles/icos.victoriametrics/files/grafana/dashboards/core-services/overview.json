@@ -65,7 +65,122 @@
     ]
   },
   "annotations": {
-    "list": []
+    "list": [
+      {
+        "name": "cpmeta restarts",
+        "enable": true,
+        "hide": true,
+        "iconColor": "orange",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "expr": "time() - process_start_time_seconds{service=\"cpmeta-app\",env=\"$env\"} < step() + 60",
+        "titleFormat": "cpmeta restart",
+        "textFormat": "{{instance}}",
+        "tagKeys": "instance",
+        "filter": {
+          "exclude": false,
+          "ids": [
+            2,
+            3,
+            4,
+            5,
+            11
+          ]
+        }
+      },
+      {
+        "name": "cpmeta deploys",
+        "enable": true,
+        "hide": true,
+        "iconColor": "blue",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "expr": "count_over_time(core_app_deploy_timestamp_seconds{service=\"cpmeta-app\",env=\"$env\"}[1i]) > 0",
+        "titleFormat": "cpmeta deploy",
+        "textFormat": "{{instance}}, jar sha1 {{jar_sha1}}",
+        "tagKeys": "instance",
+        "filter": {
+          "exclude": false,
+          "ids": [
+            2,
+            3,
+            4,
+            5,
+            11
+          ]
+        }
+      },
+      {
+        "name": "cpdata restarts",
+        "enable": true,
+        "hide": true,
+        "iconColor": "orange",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "expr": "time() - process_start_time_seconds{service=\"cpdata-app\",env=\"$env\"} < step() + 60",
+        "titleFormat": "cpdata restart",
+        "textFormat": "{{instance}}",
+        "tagKeys": "instance",
+        "filter": {
+          "exclude": false,
+          "ids": [
+            3,
+            4,
+            5,
+            21
+          ]
+        }
+      },
+      {
+        "name": "cpdata deploys",
+        "enable": true,
+        "hide": true,
+        "iconColor": "blue",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "expr": "count_over_time(core_app_deploy_timestamp_seconds{service=\"cpdata-app\",env=\"$env\"}[1i]) > 0",
+        "titleFormat": "cpdata deploy",
+        "textFormat": "{{instance}}, jar sha1 {{jar_sha1}}",
+        "tagKeys": "instance",
+        "filter": {
+          "exclude": false,
+          "ids": [
+            3,
+            4,
+            5,
+            21
+          ]
+        }
+      },
+      {
+        "name": "RDF log restarts",
+        "enable": true,
+        "hide": true,
+        "iconColor": "orange",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "expr": "time() - pg_postmaster_start_time_seconds{service=\"rdflog\",env=\"$env\"} < step() + 60",
+        "titleFormat": "RDF log restart",
+        "textFormat": "{{instance}}",
+        "tagKeys": "instance",
+        "filter": {
+          "exclude": false,
+          "ids": [
+            35
+          ]
+        }
+      }
+    ]
   },
   "links": [
     {

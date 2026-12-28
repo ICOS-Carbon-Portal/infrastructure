@@ -116,6 +116,31 @@
           "value": ""
         },
         "hide": 0
+      },
+      {
+        "name": "restart",
+        "label": "Last restart",
+        "description": "Start time (ms since epoch) of the most recent $service process before the end of the time range, from process_start_time_seconds of its JVM, for the \"Since last restart\" link. query_result gives \"{} <value> <evaluation time>\", the regex (a whole-text match, as Grafana anchors it) keeps the value. Empty for services without JVM metrics.",
+        "type": "query",
+        "hide": 2,
+        "datasource": {
+          "type": "prometheus",
+          "uid": "core-victoriametrics"
+        },
+        "definition": "query_result(floor(max(process_start_time_seconds{service=\"$service\",env=\"$env\"}) * 1000))",
+        "query": {
+          "qryType": 3,
+          "query": "query_result(floor(max(process_start_time_seconds{service=\"$service\",env=\"$env\"}) * 1000))",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery",
+          "varQuery": "floor(max(process_start_time_seconds{service=\"$service\",env=\"$env\"}) * 1000)"
+        },
+        "regex": "^\\{\\} ([0-9]+) .*$",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "current": {},
+        "options": []
       }
     ]
   },
@@ -183,6 +208,15 @@
       "title": "cpdata",
       "includeVars": true,
       "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Since last restart",
+      "tooltip": "Show $service from its most recent start (process_start_time_seconds of its JVM) to now",
+      "url": "/d/logs/logs?from=${restart}&to=now",
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": false
     }
   ]
 }
