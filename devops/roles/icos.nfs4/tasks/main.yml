@@ -4,7 +4,7 @@
       - nfs-kernel-server
 
 - name: Allow nfs through firewall
-  when: nfs4_interface
+  when: nfs4_interface is truthy
   iptables_raw:
     name: allow_nfs4
     rules: >-
@@ -24,6 +24,30 @@
     - RPCNFSDOPTS
     - RPCMOUNTDOPTS
   notify: restart nfs-kernel-server
+
+# A service restart (e.g. needrestart after a libc upgrade) can fail to start
+# nfsd threads; without a retry the clients hang until someone notices.
+- name: Create nfs-server drop-in directory
+  file:
+    path: /etc/systemd/system/nfs-server.service.d
+    state: directory
+
+- name: Retry nfs-server when it fails to start
+  copy:
+    dest: /etc/systemd/system/nfs-server.service.d/restart.conf
+    # Allow up to 5 starts per 10 minutes (systemd counts every start,
+    # manual and successful ones included), then give up so the unit ends
+    # up failed (and alerts) instead of retrying forever. The interval must
+    # be longer than StartLimitBurst x RestartSec for the limit to apply.
+    content: |
+      [Unit]
+      StartLimitIntervalSec=10min
+      StartLimitBurst=5
+
+      [Service]
+      Restart=on-failure
+      RestartSec=30s
+  notify: reload systemd
 
 - import_tasks: just.yml
   tags: nfs4_just
