@@ -4,3 +4,7 @@
     state: restarted
     # This is needed to pick up changes to /etc/default
     daemon-reload: yes
+
+- name: reload systemd
+  systemd:
+    daemon_reload: yes
