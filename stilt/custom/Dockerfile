@@ -1,4 +1,4 @@
-FROM stiltbase
+FROM stiltbase:752
 
 COPY ./changes/cp_tools/* /opt/STILT_modelling/
 COPY ./changes/stiltR/* /opt/STILT_modelling/stiltR/
