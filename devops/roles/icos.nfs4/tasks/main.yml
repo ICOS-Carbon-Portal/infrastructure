@@ -35,8 +35,9 @@
 - name: Retry nfs-server when it fails to start
   copy:
     dest: /etc/systemd/system/nfs-server.service.d/restart.conf
-    # Give up after 5 failed starts in 10 minutes so the unit ends up
-    # failed (and alerts) instead of retrying forever. The interval must
+    # Allow up to 5 starts per 10 minutes (systemd counts every start,
+    # manual and successful ones included), then give up so the unit ends
+    # up failed (and alerts) instead of retrying forever. The interval must
     # be longer than StartLimitBurst x RestartSec for the limit to apply.
     content: |
       [Unit]
