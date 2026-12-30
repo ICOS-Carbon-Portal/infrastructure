@@ -3,7 +3,7 @@ mailmanclient==3.3.5
 requests==2.33.0
 sacremoses==0.1.1
 sentencepiece==0.2.1
-transformers==5.10.1
+transformers==5.25.0
 
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch==2.13.0+cpu
