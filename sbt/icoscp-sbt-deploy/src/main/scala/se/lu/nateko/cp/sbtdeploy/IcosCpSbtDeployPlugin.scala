@@ -30,13 +30,14 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 			"Names that stand for several inventories, which are deployed to one after the other"
 		)
 		val cpDeployInfraBranch = settingKey[String]("The branch of 'infrastructure' repository to execute Ansible against")
+		val cpDeployPublishSourceMaps = taskKey[Unit](
+			"Uploads the front end source maps of the build, e.g. to Sentry. Runs after the build, on real deployments only."
+		)
 	}
 
 	import autoImport._
 	import AssemblyPlugin.autoImport.assembly
 	import BuildInfoPlugin.autoImport._
-
-	private val sentryUploadProp = "cp.deploy.sentryUpload"
 
 	private def ansibleDir: File = new java.io.File("../infrastructure/devops/").getCanonicalFile
 
@@ -44,7 +45,9 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 	private def resolveInventories(
 		name: String, groups: Map[String, Seq[String]], permitted: Option[Seq[String]]
 	): Seq[String] = {
-		val inventories = groups.getOrElse(name, Seq(name))
+		// toVector: a lazy Seq would run the deployments again each time it is read
+		val inventories = groups.getOrElse(name, Seq(name)).toVector
+		if(inventories.isEmpty) sys.error(s"The group '$name' has no inventories")
 
 		val forbidden = inventories.filterNot(inv => permitted.fold(true)(_.contains(inv)))
 		if(!forbidden.isEmpty) sys.error(
@@ -54,7 +57,7 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 		)
 
 		// Ansible itself only warns about a missing inventory, and then succeeds without doing anything
-		val missing = inventories.filterNot(inv => new java.io.File(ansibleDir, s"$inv.inventory").exists)
+		val missing = inventories.filterNot(inv => new java.io.File(ansibleDir, s"$inv.inventory").isDirectory)
 		if(!missing.isEmpty) sys.error(
 			s"No such inventory in $ansibleDir: ${missing.map(_ + ".inventory").mkString(", ")}"
 		)
@@ -71,14 +74,15 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 		log.info("Check infrastructure version")
 		val infrastructureDir = new java.io.File("../infrastructure/").getCanonicalFile
 		val branch = cpDeployInfraBranch.value
-		Process("git -C " + infrastructureDir + " fetch")
+		if(Process("git -C " + infrastructureDir + " fetch").! != 0)
+			sys.error(s"Could not fetch $infrastructureDir, so cannot tell if it is in sync with origin/$branch")
 		if (Process("git -C " + infrastructureDir + s" rev-list HEAD...origin/$branch --count").!!.trim.toInt > 0) {
 			sys.error(s"Your infrastructure repo is not in sync with origin/$branch.")
 		}
 	}
 
-	// Dynamic, so that the checks and the Sentry property come before the build: sbt runs
-	// everything that a plain task takes the .value of before the task's own code.
+	// Dynamic, so that the checks come before the build: sbt runs everything
+	// that a plain task takes the .value of before the task's own code.
 	lazy val cpAnsible = Def.inputTaskDyn {
 		gitChecksTask.value
 		val log = streams.value.log
@@ -98,31 +102,35 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 				val invs = resolveInventories(name, groups, permitted)
 				log.info(s"Performing a CHECK deployment with inventory ${invs.mkString(", ")}")
 				(true, invs)
-			case _ =>
+			case Nil =>
+				val invs = resolveInventories("production", groups, permitted)
 				log.warn("Performing a CHECK deployment with 'production' inventory. Use " +
 					"'cpDeploy to <inventory_name>' for a real deployment with <inventory_name> inventory, " +
 					"or 'cpDeploy check <inventory_name>' to only check it")
-				(true, Seq("production"))
+				(true, invs)
+			case _ =>
+				sys.error(
+					s"Not understood: 'cpDeploy ${args.mkString(" ")}'. Use 'cpDeploy to <inventory_name>' " +
+					"for a real deployment, 'cpDeploy check <inventory_name>' to only check it, " +
+					"or plain 'cpDeploy' to check production"
+				)
 		}
 
-		// Every deployment reports to Sentry, so every real one uploads its source maps
-		val shouldUploadToSentry = (!check).toString
-		System.setProperty(sentryUploadProp, shouldUploadToSentry)
-
-		deployTask(check, inventories)
+		// The source maps are uploaded after the build, not by it, so that a check builds
+		// exactly what a real deployment would, and so that no state outlives the deployment.
+		Def.taskDyn {
+			val jar = assembly.value
+			if(check) deployTask(check, inventories, jar)
+			else Def.sequential(cpDeployPublishSourceMaps, deployTask(check, inventories, jar))
+		}
 	}
 
-	private def deployTask(check: Boolean, inventories: Seq[String]) = Def.task {
+	private def deployTask(check: Boolean, inventories: Seq[String], jar: File) = Def.task {
 		val log = streams.value.log
 
 		// The full path of the "fat" jarfile. The jarfile contains the
 		// entire application and this is the file we will deploy.
-		val assemblyResult = assembly.result.value
-		System.clearProperty(sentryUploadProp)
-		val jarPath = assemblyResult match {
-			case Value(jar) => jar.getAbsolutePath
-			case Inc(cause) => throw cause
-		}
+		val jarPath = jar.getAbsolutePath
 
 		// The name used by Ansible to identify this core service, e.g. 'cpdata', 'cpmeta', 'cpauth'
 		val target = cpDeployTarget.value
@@ -174,6 +182,7 @@ object IcosCpSbtDeployPlugin extends AutoPlugin {
 		cpDeploy := cpAnsible.evaluated,
 		cpDeployPreAssembly := {},
 		cpDeployInfraBranch := "master",
+		cpDeployPublishSourceMaps := {},
 		assembly := assembly.dependsOn(cpDeployPreAssembly).value,
 		buildInfoKeys := Seq[BuildInfoKey](name, version),
 		buildInfoPackage := cpDeployBuildInfoPackage.value,

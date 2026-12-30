@@ -39,5 +39,7 @@ This will add a task `cpDeploy` to sbt, to run as follows:
 
 `cpDeploy to staging` then builds the jar once and deploys it to each inventory in turn. If one fails, the others are still deployed to, and the task fails at the end. The inventories in a group must be permitted too.
 
+`cpDeployPublishSourceMaps` is a task that runs after the build on real deployments only, and before Ansible. `data` uses it to upload the portal's source maps to Sentry. If it fails, nothing is deployed.
+
 Finally, icoscp-sbt-deploy configures sbt-buildinfo to produce an appropriate `BuildInfo` object in the package that you specified with `cpDeployBuildInfoPackage`.
 
